@@ -4,9 +4,9 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
+    "dev": "vite --configLoader runner",
+    "build": "vite build --configLoader runner",
+    "preview": "vite preview --configLoader runner",
     "test": "karma start karma.conf.cjs --single-run",
     "test:watch": "karma start karma.conf.cjs --no-single-run --auto-watch"
   },
@@ -34,6 +34,10 @@
     "karma-webpack": "^5.0.1",
     "null-loader": "^4.0.1",
     "vite": "^6.3.0",
-    "webpack": "^5.112.2"
+    "webpack": "^5.112.2",
+    "typescript": "^5.8.3",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "ts-loader": "^9.5.2"
   }
 }

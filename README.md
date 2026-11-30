@@ -1,6 +1,6 @@
-# Pastelería Mil Sabores — Versión React
+# Pastelería Mil Sabores — Versión React + TypeScript
 
-Migración a **React + Vite** del sitio original hecho con HTML, CSS y JavaScript.
+Migración a **React + TypeScript + Vite** del sitio original hecho con HTML, CSS y JavaScript.
 Se mantiene el mismo diseño (`styles.css` y `admin.css`), los mismos datos, las mismas
 validaciones y las mismas reglas de negocio; los datos siguen guardándose en `localStorage`.
 

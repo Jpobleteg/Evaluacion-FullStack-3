@@ -1,11 +1,13 @@
-FROM node:22-alpine
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /workspace
+COPY pom.xml .
+RUN mvn -q -DskipTests dependency:go-offline
+COPY src ./src
+RUN mvn -q -DskipTests package
+
+FROM eclipse-temurin:21-jre
 ENV TZ=America/Santiago
 WORKDIR /app
-COPY server/package*.json ./
-RUN npm ci
-COPY server ./server
-COPY src/lib/data.ts ./src/lib/data.ts
-WORKDIR /app/server
-RUN npm run build
-EXPOSE 3000
-CMD ["npm", "start"]
+COPY --from=build /workspace/target/mil-sabores-api-1.0.0.jar app.jar
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

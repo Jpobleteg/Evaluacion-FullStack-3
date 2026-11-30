@@ -1,5 +1,8 @@
 node_modules
 server/node_modules
+**/target
+server/dist
+server/.m2
 dist
 coverage
 .git

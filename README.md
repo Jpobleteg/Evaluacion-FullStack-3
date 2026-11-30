@@ -1,13 +1,15 @@
 # Pastelería Mil Sabores — Versión React + TypeScript
 
 Migración a **React + TypeScript + Vite** del sitio original hecho con HTML, CSS y JavaScript.
-Se mantiene el diseño, los datos, las validaciones y las reglas de negocio del sitio. El frontend conserva su almacenamiento local y el proyecto incorpora una API TypeScript con PostgreSQL para persistir el catálogo, usuarios, órdenes y mensajes.
+Se mantiene el diseño, los datos, las validaciones y las reglas de negocio del sitio. El frontend está escrito en React + TypeScript y el backend usa Spring Boot, PostgreSQL y Docker.
 
 ## Requisitos
 
 - [Node.js](https://nodejs.org/) 
 - Visual Studio Code
 - Docker Desktop con Docker Compose
+- Java 21 (para ejecutar el backend fuera de Docker)
+- Maven 3.6.3 o posterior (solo para ejecutar el backend fuera de Docker)
 
 ## Cómo ejecutarlo en VS Code
 
@@ -25,31 +27,36 @@ Se mantiene el diseño, los datos, las validaciones y las reglas de negocio del 
 
 ## Backend y base de datos
 
-La base de datos usa PostgreSQL en Docker. La API está implementada en `server/` con Express y TypeScript; al iniciar espera a que PostgreSQL esté disponible y carga el catálogo y las cuentas de demostración si aún no existen.
+La base de datos usa PostgreSQL en Docker. El backend de `server/` usa Spring Boot, Spring Data JPA, Flyway y Spring Security. Flyway crea el esquema al iniciar, y la aplicación carga las categorías, productos y cuentas de demostración cuando faltan.
+
+La interfaz React conserva su almacenamiento local existente; el servicio Spring Boot expone el API REST documentado para que el frontend pueda conectarse a PostgreSQL.
 
 1. Inicia PostgreSQL y la API:
    ```bash
    docker compose up -d --build
    ```
-2. Comprueba la conexión en <http://localhost:3000/api/health>. La respuesta debe incluir `"database":"connected"`.
+2. Comprueba la conexión en <http://localhost:8080/api/health>. La respuesta debe incluir `"database":"connected"`.
 3. Inicia el frontend en otra terminal con `npm run dev`.
 
-Para desarrollar la API fuera de Docker, usa `docker compose up -d db`, `npm run install:api` y `npm run dev:api`.
+Para ejecutar Spring Boot fuera de Docker, inicia primero la base con `docker compose up -d db` y después ejecuta `mvn -f server/pom.xml spring-boot:run`.
+
+La documentación interactiva Swagger está en <http://localhost:8080/swagger-ui.html> y el documento OpenAPI en <http://localhost:8080/v3/api-docs>. Swagger permite enviar solicitudes con HTTP Basic. Las cuentas de administrador y vendedor de la sección de abajo se siembran con contraseñas cifradas.
+
+Las pruebas de integración de `server/` usan H2 en memoria y revisan conexión, CRUD de categorías/productos/usuarios/órdenes y publicación de rutas en OpenAPI. Se ejecutan con `mvn -f server/pom.xml test`.
 
 ### Endpoints principales
 
 - `GET /api/health`: comprueba la conexión PostgreSQL.
-- `POST /api/auth/login` y `GET /api/auth/me`: inicio y consulta de sesión con token firmado.
-- `GET /api/products` y `GET /api/categories`: consulta del catálogo.
-- `POST`, `PUT` y `DELETE /api/products` y `/api/categories`: mantenimiento del catálogo.
-- `POST /api/orders`: calcula descuentos y crea una orden en una transacción que valida y descuenta stock.
-- `GET /api/orders`, `GET /api/orders/:number` y `PATCH /api/orders/:number/status`: consulta y seguimiento de órdenes autenticado; clientes solo consultan las suyas.
+- `GET`, `POST`, `PUT /{id}` y `DELETE /{id}` en `/api/categories` y `/api/products`: CRUD del catálogo. Las lecturas son públicas; la escritura requiere administrador.
+- `GET`, `POST`, `PUT /{run}` y `DELETE /{run}` en `/api/users`: CRUD de usuarios, solo administrador. Las contraseñas se guardan con BCrypt y nunca se devuelven en las respuestas.
+- `POST /api/orders`: calcula descuentos, simula el pago y crea la orden en una transacción que valida y descuenta stock.
+- `GET`, `PUT /{number}` y `DELETE /{number}` en `/api/orders`: consulta, actualización de estado y eliminación con reposición de stock. Requiere autenticación; clientes solo consultan sus órdenes.
 - `GET /api/reports/summary`: resumen para reportes.
-- `POST /api/messages`: guarda mensajes de contacto.
+- `GET`, `POST`, `PUT /{id}` y `DELETE /{id}` en `/api/messages`: CRUD de mensajes. El envío es público; su administración requiere administrador.
 
 ### Modelo relacional
 
-`categories` se relaciona con `products`; `users` se relaciona con `orders`; `orders` tiene múltiples `order_items`. `contact_messages` almacena los mensajes de contacto. Las claves foráneas, restricciones de stock/precio y estados válidos protegen la consistencia de los datos.
+`categories` se relaciona con `products`; `users` se relaciona con `orders`; `orders` tiene múltiples `order_items`, que conservan una copia del precio y el nombre del producto. `contact_messages` almacena los mensajes de contacto. Las claves foráneas, restricciones de stock/precio y estados válidos protegen la consistencia de los datos. Las entidades y relaciones Java se mantienen en `server/src/main/java/cl/milsabores/api/model/` y el esquema versionado en `server/src/main/resources/db/migration/`.
 
 ### Reglas de negocio del backend
 
@@ -60,6 +67,7 @@ Para desarrollar la API fuera de Docker, usa `docker compose up -d db`, `npm run
 - Bloquea las filas de productos al crear una orden para impedir sobreventa; el pedido, sus líneas y el descuento de stock se confirman juntos o se revierten juntos.
 - Impide eliminar categorías que aún tienen productos.
 - Protege el mantenimiento del catálogo y los reportes para administradores; vendedores pueden actualizar estados de órdenes.
+- Usa HTTP Basic y roles `ADMINISTRADOR`, `VENDEDOR` y `CLIENTE`; Swagger incluye la opción **Authorize** para las operaciones protegidas.
 
 
 ### Cuentas de prueba

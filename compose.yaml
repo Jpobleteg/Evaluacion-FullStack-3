@@ -9,8 +9,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - mil_sabores_data:/var/lib/postgresql/data
-      - ./server/sql/001-schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+      - mil_sabores_spring_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U mil_sabores -d mil_sabores"]
       interval: 5s
@@ -23,15 +22,16 @@ services:
       dockerfile: server/Dockerfile
     restart: unless-stopped
     environment:
-      PORT: 3000
-      DATABASE_URL: postgres://mil_sabores:mil_sabores_dev@db:5432/mil_sabores
-      CORS_ORIGIN: http://localhost:5174,http://localhost:5173
-      AUTH_SECRET: local-development-secret-change-before-deploy
+      SERVER_PORT: 8080
+      DATABASE_URL: jdbc:postgresql://db:5432/mil_sabores
+      DATABASE_USER: mil_sabores
+      DATABASE_PASSWORD: mil_sabores_dev
+      CORS_ORIGINS: http://localhost:5174,http://localhost:5173
     ports:
-      - "3000:3000"
+      - "8080:8080"
     depends_on:
       db:
         condition: service_healthy
 
 volumes:
-  mil_sabores_data:
+  mil_sabores_spring_data:

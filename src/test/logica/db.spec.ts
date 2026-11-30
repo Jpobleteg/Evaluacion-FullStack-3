@@ -2,6 +2,8 @@
 import { crearColeccion, db } from "../../lib/db.ts";
 import { datosLimpios } from "../helpers.tsx";
 
+const test = specify;
+
 describe("Fuente de datos (lib/db.js) — CRUD", () => {
   let col;
 
@@ -12,32 +14,32 @@ describe("Fuente de datos (lib/db.js) — CRUD", () => {
 
   afterAll(() => localStorage.removeItem("ms_prueba"));
 
-  it("Read: carga la semilla y permite listar y obtener", () => {
+  test("Read: carga la semilla y permite listar y obtener", () => {
     expect(col.listar().length).toBe(1);
     expect(col.obtener("a").nombre).toBe("Uno"); // no distingue mayúsculas
     expect(col.obtener("Z")).toBeNull();
   });
 
-  it("Create: agrega registros y rechaza ids duplicados", () => {
+  test("Create: agrega registros y rechaza ids duplicados", () => {
     col.crear({ id: "B", nombre: "Dos" });
     expect(col.listar().length).toBe(2);
     expect(() => col.crear({ id: "B", nombre: "Otro" })).toThrowError(/Ya existe/);
     expect(() => col.crear({ nombre: "Sin id" })).toThrowError(/debe tener id/);
   });
 
-  it("Update: modifica solo los campos indicados", () => {
+  test("Update: modifica solo los campos indicados", () => {
     const r = col.actualizar("A", { nombre: "Uno editado" });
     expect(r).toEqual({ id: "A", nombre: "Uno editado" });
     expect(() => col.actualizar("NO", { nombre: "x" })).toThrowError(/No existe/);
   });
 
-  it("Delete: elimina y devuelve false si no existe", () => {
+  test("Delete: elimina y devuelve false si no existe", () => {
     expect(col.eliminar("A")).toBeTrue();
     expect(col.eliminar("A")).toBeFalse();
     expect(col.listar().length).toBe(0);
   });
 
-  it("las colecciones del sistema parten con los datos de ejemplo", () => {
+  test("las colecciones del sistema parten con los datos de ejemplo", () => {
     datosLimpios();
     expect(db.productos.listar().length).toBe(16);
     expect(db.categorias.listar().length).toBe(8);

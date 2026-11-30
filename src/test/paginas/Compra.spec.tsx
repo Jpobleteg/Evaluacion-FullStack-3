@@ -24,20 +24,22 @@ function completarPago(tarjeta = "4111 1111 1111 1111") {
   escribir(/CVV/, "123");
 }
 
+const test = specify;
+
 describe("Flujo de compra", () => {
   beforeEach(() => {
     datosLimpios();
     Carrito.agregar("PI001", 2);
   });
 
-  it("valida la fecha de entrega (mínimo 2 días y sin domingos)", () => {
+  test("valida la fecha de entrega (mínimo 2 días y sin domingos)", () => {
     const hoy = new Date(2026, 10, 9); // lunes
     expect(validarFechaEntrega("2026-11-10", hoy)).toContain("al menos en 2 días");
     expect(validarFechaEntrega("2026-11-15", hoy)).toContain("domingos");
     expect(validarFechaEntrega("2026-11-12", hoy)).toBe("");
   });
 
-  it("si hay sesión, completa automáticamente los datos del cliente", () => {
+  test("si hay sesión, completa automáticamente los datos del cliente", () => {
     iniciarSesionComo("rosa@gmail.com");
     renderizar(<Checkout />);
     expect(screen.getByLabelText(/^Nombre/).value).toBe("Rosa");
@@ -46,7 +48,7 @@ describe("Flujo de compra", () => {
     expect(screen.getByTestId("total-a-pagar").textContent).toContain("$5.000 CLP"); // 50% de descuento
   });
 
-  it("muestra errores y no llama a la pasarela si faltan datos", () => {
+  test("muestra errores y no llama a la pasarela si faltan datos", () => {
     const pasarela = spyOn(Pasarela, "procesar");
     renderizar(<Checkout />);
     fireEvent.click(screen.getByRole("button", { name: /Pagar ahora/ }));
@@ -55,7 +57,7 @@ describe("Flujo de compra", () => {
     expect(pasarela).not.toHaveBeenCalled();
   });
 
-  it("pago aprobado: crea la orden y navega a compra exitosa", async () => {
+  test("pago aprobado: crea la orden y navega a compra exitosa", async () => {
     spyOn(Pasarela, "procesar").and.returnValue({ aprobado: true, autorizacion: "AUT123" });
     iniciarSesionComo("rosa@gmail.com");
     renderizar(<Checkout />, { ruta: "/checkout" });
@@ -66,7 +68,7 @@ describe("Flujo de compra", () => {
     expect(Carrito.items().length).toBe(0);
   });
 
-  it("pago rechazado: guarda el intento y navega a la página de error", async () => {
+  test("pago rechazado: guarda el intento y navega a la página de error", async () => {
     spyOn(Pasarela, "procesar").and.returnValue({ aprobado: false, motivo: "Fondos insuficientes." });
     iniciarSesionComo("rosa@gmail.com");
     renderizar(<Checkout />, { ruta: "/checkout" });
@@ -79,7 +81,7 @@ describe("Flujo de compra", () => {
     expect(Carrito.items().length).toBe(1); // el carrito se conserva
   });
 
-  it("<PagoFallido /> muestra el motivo y permite reintentar", () => {
+  test("<PagoFallido /> muestra el motivo y permite reintentar", () => {
     IntentoPago.guardar({ numero: "I123", motivo: "El banco rechazó la transacción.", datos: { nombre: "Ana", apellidos: "Soto", correo: "a@gmail.com", calle: "X", comuna: "Y" } });
     renderizar(<PagoFallido />);
     expect(screen.getByText(/No se pudo realizar el pago. nro #I123/)).toBeTruthy();
@@ -87,7 +89,7 @@ describe("Flujo de compra", () => {
     expect(screen.getByRole("link", { name: "Volver a realizar el pago" }).getAttribute("href")).toBe("/checkout");
   });
 
-  it("<CompraExitosa /> muestra la orden en solo lectura y el total pagado", () => {
+  test("<CompraExitosa /> muestra la orden en solo lectura y el total pagado", () => {
     const orden = Ordenes.crear(Carrito.resumen(), { fecha: "2026-12-01", calle: "Los crisantemos", departamento: "603", region: "RM", comuna: "Cerrillos" },
       { nombre: "Pedro", apellidos: "Soto", correo: "pedro@gmail.com" }, "AUT9");
     renderizar(<CompraExitosa />, { ruta: `/compra/exitosa/${orden.numero}`, path: "/compra/exitosa/:numero" });

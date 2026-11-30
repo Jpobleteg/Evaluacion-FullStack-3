@@ -4,10 +4,12 @@ import Header from "../../components/Header.tsx";
 import { Carrito } from "../../lib/store.ts";
 import { datosLimpios, esperar, iniciarSesionComo, renderizar, rutaActual } from "../helpers.tsx";
 
+const test = specify;
+
 describe("<Header />", () => {
   beforeEach(datosLimpios);
 
-  it("muestra la cantidad del carrito y se actualiza en tiempo real", () => {
+  test("muestra la cantidad del carrito y se actualiza en tiempo real", () => {
     renderizar(<Header />);
     const boton = () => screen.getByRole("link", { name: /Ver carrito/ });
     expect(boton().getAttribute("aria-label")).toBe("Ver carrito: 0 productos");
@@ -15,7 +17,7 @@ describe("<Header />", () => {
     expect(boton().getAttribute("aria-label")).toBe("Ver carrito: 2 productos");
   });
 
-  it("el botón ☰ abre y cierra el menú (estado 'abierto')", () => {
+  test("el botón ☰ abre y cierra el menú (estado 'abierto')", () => {
     const { container } = renderizar(<Header />);
     const toggle = screen.getByRole("button", { name: "Abrir menú" });
     const menu = container.querySelector("#menu-principal");
@@ -28,22 +30,22 @@ describe("<Header />", () => {
     expect(menu.classList.contains("show")).toBeFalse();
   });
 
-  it("el desplegable de Categorías lista todas las categorías", () => {
+  test("el desplegable de Categorías lista todas las categorías", () => {
     renderizar(<Header />);
     fireEvent.click(screen.getByRole("button", { name: "Categorías" }));
     expect(screen.getByRole("link", { name: "Productos Vegana" }).getAttribute("href")).toBe("/categorias/veganos");
   });
 
-  it("el buscador navega al catálogo con el texto en la URL", async () => {
+  test("el buscador navega al catálogo con el texto en la URL", async () => {
     renderizar(<Header />);
     const input = screen.getAllByPlaceholderText("Buscar…")[0];
     fireEvent.change(input, { target: { value: "manjar" } });
     expect(input.value).toBe("manjar");
-    fireEvent.submit(input.closest("form"));
+    fireEvent.submtest(input.closest("form"));
     expect(await esperar(() => rutaActual() === "/productos?q=manjar")).toBeTrue();
   });
 
-  it("muestra Iniciar sesión sin usuario y el nombre con sesión iniciada", () => {
+  test("muestra Iniciar sesión sin usuario y el nombre con sesión iniciada", () => {
     const { unmount } = renderizar(<Header />);
     expect(screen.getByRole("link", { name: "Iniciar sesión" })).toBeTruthy();
     unmount();

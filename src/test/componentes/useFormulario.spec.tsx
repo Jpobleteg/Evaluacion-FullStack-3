@@ -22,15 +22,17 @@ function FormPrueba({ onEnviar }) {
   );
 }
 
+const test = specify;
+
 describe("useFormulario — gestión del estado del formulario", () => {
-  it("el estado cambia cuando el usuario escribe", () => {
+  test("el estado cambia cuando el usuario escribe", () => {
     render(<FormPrueba onEnviar={() => {}} />);
     fireEvent.change(screen.getByLabelText("nombre"), { target: { value: "Ana" } });
     expect(screen.getByTestId("valor").textContent).toBe("Ana");
     expect(screen.getByLabelText("nombre").className).toContain("is-valid");
   });
 
-  it("valida al escribir y muestra el error solo si el valor es inválido", () => {
+  test("valida al escribir y muestra el error solo si el valor es inválido", () => {
     render(<FormPrueba onEnviar={() => {}} />);
     const input = screen.getByLabelText("nombre");
     fireEvent.change(input, { target: { value: "Demasiado largo" } });
@@ -40,7 +42,7 @@ describe("useFormulario — gestión del estado del formulario", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("no envía si hay errores y sí envía con datos válidos", () => {
+  test("no envía si hay errores y sí envía con datos válidos", () => {
     const onEnviar = jasmine.createSpy("onEnviar");
     render(<FormPrueba onEnviar={onEnviar} />);
     fireEvent.click(screen.getByText("Enviar"));
@@ -55,14 +57,14 @@ describe("useFormulario — gestión del estado del formulario", () => {
 describe("<Login />", () => {
   beforeEach(datosLimpios);
 
-  it("muestra errores de validación al enviar vacío", () => {
+  test("muestra errores de validación al enviar vacío", () => {
     renderizar(<Login />);
     fireEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
     expect(screen.getByText("Debes completar el correo.")).toBeTruthy();
     expect(screen.getByText("Debes completar la contraseña.")).toBeTruthy();
   });
 
-  it("rechaza credenciales incorrectas y limpia la contraseña", () => {
+  test("rechaza credenciales incorrectas y limpia la contraseña", () => {
     renderizar(<Login />);
     fireEvent.change(screen.getByLabelText("Correo"), { target: { value: "rosa@gmail.com" } });
     fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: "mala1" } });
@@ -72,7 +74,7 @@ describe("<Login />", () => {
     expect(Sesion.actual()).toBeNull();
   });
 
-  it("inicia sesión y redirige al panel si es administrador", async () => {
+  test("inicia sesión y redirige al panel si es administrador", async () => {
     renderizar(<Login />, { ruta: "/login" });
     fireEvent.change(screen.getByLabelText("Correo"), { target: { value: "admin@duoc.cl" } });
     fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: "admin123" } });

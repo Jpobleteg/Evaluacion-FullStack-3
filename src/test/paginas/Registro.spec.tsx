@@ -6,10 +6,12 @@ import { datosLimpios, renderizar } from "../helpers.tsx";
 
 const escribir = (etiqueta, valor) => fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } });
 
+const test = specify;
+
 describe("<Registro />", () => {
   beforeEach(datosLimpios);
 
-  it("valida el RUN mientras se escribe", () => {
+  test("valida el RUN mientras se escribe", () => {
     renderizar(<Registro />);
     escribir(/^RUN/, "190110223");
     expect(screen.getByText(/dígito verificador no coincide/)).toBeTruthy();
@@ -17,7 +19,7 @@ describe("<Registro />", () => {
     expect(screen.getByText("Ya existe un usuario con este RUN.")).toBeTruthy();
   });
 
-  it("la comuna se habilita al elegir región y se reinicia al cambiarla", () => {
+  test("la comuna se habilita al elegir región y se reinicia al cambiarla", () => {
     renderizar(<Registro />);
     const comuna = screen.getByLabelText(/^Comuna/);
     expect(comuna.disabled).toBeTrue();
@@ -28,14 +30,14 @@ describe("<Registro />", () => {
     expect(screen.getByLabelText(/^Comuna/).value).toBe("");
   });
 
-  it("muestra los beneficios según los datos ingresados", () => {
+  test("muestra los beneficios según los datos ingresados", () => {
     renderizar(<Registro />);
     expect(screen.queryByTestId("beneficios")).toBeNull();
     escribir(/^Código promocional/, "FELICES50");
     expect(screen.getByTestId("beneficios").textContent).toContain("10% de descuento de por vida");
   });
 
-  it("exige aceptar los términos y que los correos coincidan", () => {
+  test("exige aceptar los términos y que los correos coincidan", () => {
     renderizar(<Registro />);
     escribir(/^Correo \*/, "nuevo@gmail.com");
     escribir(/^Confirmar correo/, "otro@gmail.com");
@@ -44,7 +46,7 @@ describe("<Registro />", () => {
     expect(screen.getByText("Debes aceptar los términos y condiciones.")).toBeTruthy();
   });
 
-  it("registra un usuario válido e inicia sesión", () => {
+  test("registra un usuario válido e inicia sesión", () => {
     renderizar(<Registro />);
     escribir(/^RUN/, "123456785");
     escribir(/^Nombre/, "Juan");

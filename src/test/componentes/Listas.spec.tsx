@@ -6,22 +6,24 @@ import Paginacion, { paginar } from "../../components/admin/Paginacion.tsx";
 import { Carrito, Productos } from "../../lib/store.ts";
 import { datosLimpios, renderizar } from "../helpers.tsx";
 
+const test = specify;
+
 describe("Componentes de lista", () => {
   beforeEach(datosLimpios);
 
-  it("<GrillaProductos /> renderiza una tarjeta por cada producto del conjunto", () => {
+  test("<GrillaProductos /> renderiza una tarjeta por cada producto del conjunto", () => {
     const productos = Productos.todos();
     renderizar(<GrillaProductos productos={productos} />);
     expect(screen.getAllByTestId("tarjeta-producto").length).toBe(productos.length);
   });
 
-  it("<GrillaProductos /> muestra el mensaje 'vacio' si la lista está vacía", () => {
+  test("<GrillaProductos /> muestra el mensaje 'vacio' si la lista está vacía", () => {
     renderizar(<GrillaProductos productos={[]} vacio="Sin resultados" />);
     expect(screen.getByText("Sin resultados")).toBeTruthy();
     expect(screen.queryByTestId("grilla-productos")).toBeNull();
   });
 
-  it("<TablaCarrito /> muestra una fila por línea y botones solo si es editable", () => {
+  test("<TablaCarrito /> muestra una fila por línea y botones solo si es editable", () => {
     Carrito.agregar("PI001", 2);
     Carrito.agregar("PT001", 1);
     const { lineas } = Carrito.resumen();
@@ -32,7 +34,7 @@ describe("Componentes de lista", () => {
     expect(screen.getAllByRole("button", { name: /Eliminar/ }).length).toBe(2);
   });
 
-  it("<TablaCarrito /> emite onCambiar con la nueva cantidad al presionar +", () => {
+  test("<TablaCarrito /> emite onCambiar con la nueva cantidad al presionar +", () => {
     Carrito.agregar("PI001", 2);
     const { lineas } = Carrito.resumen();
     const onCambiar = jasmine.createSpy("onCambiar");
@@ -41,7 +43,7 @@ describe("Componentes de lista", () => {
     expect(onCambiar).toHaveBeenCalledWith(lineas[0].clave, 3);
   });
 
-  it("paginar() divide la lista y <Paginacion /> avisa la página elegida", () => {
+  test("paginar() divide la lista y <Paginacion /> avisa la página elegida", () => {
     const r = paginar([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 2, 4);
     expect(r).toEqual({ visibles: [5, 6, 7, 8], total: 3, pagina: 2 });
     const onCambiar = jasmine.createSpy("onCambiar");
@@ -51,7 +53,7 @@ describe("Componentes de lista", () => {
     expect(onCambiar).toHaveBeenCalledWith(3);
   });
 
-  it("<Paginacion /> no se muestra si hay una sola página", () => {
+  test("<Paginacion /> no se muestra si hay una sola página", () => {
     const { container } = render(<Paginacion total={1} pagina={1} onCambiar={() => {}} />);
     expect(container.innerHTML).toBe("");
   });

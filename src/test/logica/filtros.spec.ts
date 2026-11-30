@@ -7,24 +7,26 @@ const PRODUCTOS = [
   { codigo: "C", nombre: "Ánfora dulce", descripcion: "", categoria: "Tortas Cuadradas", precio: 50000 }
 ];
 
+const test = specify;
+
 describe("Filtros del catálogo (lib/filtros.js)", () => {
-  it("sin filtros devuelve todos los productos", () => {
+  test("sin filtros devuelve todos los productos", () => {
     expect(filtrarProductos(PRODUCTOS, {}).length).toBe(3);
   });
 
-  it("busca sin importar mayúsculas ni tildes", () => {
+  test("busca sin importar mayúsculas ni tildes", () => {
     expect(normalizar("Ánfora")).toBe("anfora");
     expect(filtrarProductos(PRODUCTOS, { buscar: "ANFORA" }).map(p => p.codigo)).toEqual(["C"]);
     expect(filtrarProductos(PRODUCTOS, { buscar: "nueces" }).map(p => p.codigo)).toEqual(["A"]);
   });
 
-  it("filtra por categoría, precio máximo y solo ofertas", () => {
+  test("filtra por categoría, precio máximo y solo ofertas", () => {
     expect(filtrarProductos(PRODUCTOS, { categoria: "Tortas Cuadradas" }).length).toBe(1);
     expect(filtrarProductos(PRODUCTOS, { precio: 45000 }).length).toBe(2);
     expect(filtrarProductos(PRODUCTOS, { soloOfertas: true }).map(p => p.codigo)).toEqual(["B"]);
   });
 
-  it("ordena por precio (usando el precio de oferta) y por nombre", () => {
+  test("ordena por precio (usando el precio de oferta) y por nombre", () => {
     expect(filtrarProductos(PRODUCTOS, { orden: "precio-asc" }).map(p => p.codigo)).toEqual(["B", "A", "C"]);
     expect(filtrarProductos(PRODUCTOS, { orden: "precio-desc" })[0].codigo).toBe("C");
     expect(filtrarProductos(PRODUCTOS, { orden: "nombre" }).map(p => p.codigo)).toEqual(["C", "B", "A"]);

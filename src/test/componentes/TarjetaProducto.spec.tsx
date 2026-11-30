@@ -5,10 +5,12 @@ import Precio from "../../components/Precio.tsx";
 import { Carrito, Productos } from "../../lib/store.ts";
 import { datosLimpios, renderizar } from "../helpers.tsx";
 
+const test = specify;
+
 describe("<TarjetaProducto />", () => {
   beforeEach(datosLimpios);
 
-  it("renderiza nombre, categoría, imagen y precio del producto recibido", () => {
+  test("renderiza nombre, categoría, imagen y precio del producto recibido", () => {
     renderizar(<TarjetaProducto producto={Productos.buscar("TC001")} />);
     expect(screen.getByText("Torta Cuadrada de Chocolate")).toBeTruthy();
     expect(screen.getByText("Tortas Cuadradas")).toBeTruthy();
@@ -16,19 +18,19 @@ describe("<TarjetaProducto />", () => {
     expect(screen.getByText("$45.000 CLP")).toBeTruthy();
   });
 
-  it("muestra la insignia Oferta y el precio anterior tachado solo si está en oferta", () => {
+  test("muestra la insignia Oferta y el precio anterior tachado solo si está en oferta", () => {
     renderizar(<TarjetaProducto producto={Productos.buscar("TC002")} />);
     expect(screen.getByText("Oferta")).toBeTruthy();
     expect(screen.getByTestId("precio-anterior").textContent).toBe("$50.000 CLP");
   });
 
-  it("deshabilita el botón y muestra Agotado cuando no hay stock", () => {
+  test("deshabilita el botón y muestra Agotado cuando no hay stock", () => {
     renderizar(<TarjetaProducto producto={{ ...Productos.buscar("PI001"), stock: 0 }} />);
     expect(screen.getByText("Agotado")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Añadir/ }).disabled).toBeTrue();
   });
 
-  it("al hacer clic en Añadir llama a Carrito.agregar (espía/mock)", () => {
+  test("al hacer clic en Añadir llama a Carrito.agregar (espía/mock)", () => {
     const espia = spyOn(Carrito, "agregar").and.returnValue({ ok: true, msg: "Añadido" });
     renderizar(<TarjetaProducto producto={Productos.buscar("TC001")} />);
     fireEvent.click(screen.getByRole("button", { name: "Añadir Torta Cuadrada de Chocolate al carrito" }));
@@ -36,7 +38,7 @@ describe("<TarjetaProducto />", () => {
     expect(screen.getByText("Añadido")).toBeTruthy(); // aviso visible
   });
 
-  it("si recibe onAgregar por props, usa esa función en vez del carrito", () => {
+  test("si recibe onAgregar por props, usa esa función en vez del carrito", () => {
     const onAgregar = jasmine.createSpy("onAgregar");
     const espia = spyOn(Carrito, "agregar");
     const p = Productos.buscar("PI001");
@@ -46,7 +48,7 @@ describe("<TarjetaProducto />", () => {
     expect(espia).not.toHaveBeenCalled();
   });
 
-  it("<Precio /> aplica el factor de tamaño y muestra FREE si cuesta 0", () => {
+  test("<Precio /> aplica el factor de tamaño y muestra FREE si cuesta 0", () => {
     const { container, rerender } = renderizar(<Precio producto={{ precio: 40000 }} factor={1.5} />);
     expect(container.querySelector(".precio").textContent).toBe("$60.000 CLP");
     rerender(<Precio producto={{ precio: 0 }} />);

@@ -47,7 +47,10 @@ El catálogo que usa la tienda se sincroniza con Spring Boot al iniciar. Las com
    $env:DEMO_USERS_ENABLED = "true"
    ```
    Las cuentas de demostración solo se crean con `DEMO_USERS_ENABLED=true`; no habilites esta opción fuera de desarrollo/pruebas. No guardes secretos en el repositorio. Usa un gestor de secretos y HTTPS en despliegues. En producción, provisiona la cuenta administradora inicial mediante un proceso operativo de confianza y con una contraseña BCrypt.
-2. Comprueba la conexión en <http://localhost:8080/api/health>. La respuesta debe incluir `"database":"connected"`.
+2. Comprueba la conexión en <http://localhost:8080/api/health>. Si la API y PostgreSQL están conectados, verás:
+   ```json
+   {"database":"connected","ok":true}
+   ```
 3. Inicia el frontend en otra terminal con `npm run dev`.
 
 Para ejecutar Spring Boot fuera de Docker, inicia primero la base con `docker compose up -d db` y después ejecuta `mvn -f server/pom.xml spring-boot:run`.

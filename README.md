@@ -5,7 +5,7 @@ Se mantiene el diseño, los datos, las validaciones y las reglas de negocio del 
 
 ## Requisitos
 
-- [Node.js](https://nodejs.org/) 
+- [Node.js](https://nodejs.org/)
 - Visual Studio Code
 - Docker Desktop con Docker Compose
 - Java 25 LTS (para ejecutar el backend fuera de Docker)
@@ -23,7 +23,7 @@ Se mantiene el diseño, los datos, las validaciones y las reglas de negocio del 
    ```bash
    npm run dev
    ```
-   Se abrirá el navegador en (http://localhost:5174/). Los cambios en el código se ven al instante.
+   Se abrirá el navegador en <http://localhost:5174/>. Los cambios en el código se ven al instante.
 
 ## Backend y base de datos
 
@@ -47,10 +47,12 @@ El catálogo que usa la tienda se sincroniza con Spring Boot al iniciar. Las com
    ```
 
    Las cuentas de demostración solo se crean con `DEMO_USERS_ENABLED=true`. Las credenciales incluidas son exclusivamente para desarrollo y la evaluación académica; no deben reutilizarse en producción. En producción, usa un gestor de secretos y HTTPS, y provisiona la cuenta administradora inicial mediante un proceso operativo seguro con una contraseña BCrypt.
+
 2. Comprueba la conexión en <http://localhost:8080/api/health>. Si la API y PostgreSQL están conectados, verás:
    ```json
    {"database":"connected","ok":true}
    ```
+
 3. Inicia el frontend en otra terminal con `npm run dev`.
 
 Para ejecutar Spring Boot fuera de Docker, inicia primero la base con `docker compose up -d db` y después ejecuta `mvn -f server/pom.xml spring-boot:run`.
@@ -120,18 +122,15 @@ npm run build
 mvn -f server/pom.xml test
 ```
 
-
 ### Cuentas de prueba
 
 Estas cuentas solo se siembran cuando `DEMO_USERS_ENABLED=true`:
 
-Rol / Correo / Contraseña 
+Rol / Correo / Contraseña
 
-Administrador /  admin@duoc.cl / admin123 
-Vendedor / vendedor@duoc.cl / vende123 
-Cliente (65 años, 50% dcto.) / rosa@gmail.com / rosa1234 
-
-
+Administrador / admin@duoc.cl / admin123
+Vendedor / vendedor@duoc.cl / vende123
+Cliente (65 años, 50% dcto.) / rosa@gmail.com / rosa1234
 
 ## Qué cambió respecto a la versión HTML
 
@@ -140,7 +139,6 @@ Cliente (65 años, 50% dcto.) / rosa@gmail.com / rosa1234
 - La validación se hace con el hook `useFormulario`, con los mismos mensajes y momentos de validación.
 - El control de acceso por rol del panel se hace con el componente `<RequiereRol>` en las rutas.
 - La lógica de negocio (`store.ts`, `validaciones.ts`, `data.ts`) es la misma, ahora como módulos ES.
-
 
 ## Roles
 

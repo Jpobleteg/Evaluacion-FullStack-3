@@ -32,21 +32,21 @@ La base de datos usa PostgreSQL en Docker. El backend de `server/` usa Spring Bo
 El catálogo que usa la tienda se sincroniza con Spring Boot al iniciar. Las compras se procesan en el backend y PostgreSQL conserva las órdenes e inventario.
 
 1. Inicia PostgreSQL y la API:
-   ```bash
-   export JWT_SECRET_BASE64="$(openssl rand -base64 48)"
-   export DEMO_USERS_ENABLED=true
+   ```powershell
    docker compose up -d --build
    ```
-   En PowerShell puedes generar el secreto de desarrollo con:
-   ```powershell
-   $bytes = New-Object byte[] 48
-   $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
-   $rng.GetBytes($bytes)
-   $env:JWT_SECRET_BASE64 = [Convert]::ToBase64String($bytes)
-   $rng.Dispose()
-   $env:DEMO_USERS_ENABLED = "true"
+   Docker Compose lee automáticamente el archivo `.env` de la raíz del proyecto. Este archivo contiene las credenciales de demostración de PostgreSQL, la clave JWT y la opción para crear las cuentas de prueba:
+
+   ```dotenv
+   POSTGRES_DB=mil_sabores
+   POSTGRES_USER=mil_sabores
+   POSTGRES_PASSWORD=mil_sabores_dev
+   DEMO_USERS_ENABLED=true
+   REFRESH_COOKIE_SECURE=false
+   JWT_SECRET_BASE64=<clave Base64 de al menos 32 bytes>
    ```
-   Las cuentas de demostración solo se crean con `DEMO_USERS_ENABLED=true`; no habilites esta opción fuera de desarrollo/pruebas. No guardes secretos en el repositorio. Usa un gestor de secretos y HTTPS en despliegues. En producción, provisiona la cuenta administradora inicial mediante un proceso operativo de confianza y con una contraseña BCrypt.
+
+   Las cuentas de demostración solo se crean con `DEMO_USERS_ENABLED=true`. Las credenciales incluidas son exclusivamente para desarrollo y la evaluación académica; no deben reutilizarse en producción. En producción, usa un gestor de secretos y HTTPS, y provisiona la cuenta administradora inicial mediante un proceso operativo seguro con una contraseña BCrypt.
 2. Comprueba la conexión en <http://localhost:8080/api/health>. Si la API y PostgreSQL están conectados, verás:
    ```json
    {"database":"connected","ok":true}
@@ -99,7 +99,7 @@ Las pruebas de integración de `server/` usan H2 en memoria y revisan conexión,
 - Impide eliminar categorías que aún tienen productos.
 - Protege el mantenimiento del catálogo y los reportes para administradores; vendedores pueden actualizar estados de órdenes.
 - Usa access tokens JWT firmados con HS256 y roles `ADMINISTRADOR`, `VENDEDOR` y `CLIENTE`. Las operaciones protegidas conservan sus permisos por rol; los clientes solo consultan sus órdenes.
-- El secreto de firma se configura con `JWT_SECRET_BASE64` y debe contener al menos 32 bytes aleatorios codificados en Base64. No se usa un secreto de respaldo en el código.
+- El secreto de firma se configura mediante `JWT_SECRET_BASE64` en `.env` y debe contener al menos 32 bytes aleatorios codificados en Base64. El valor incluido en el repositorio corresponde únicamente al entorno académico de demostración; producción debe reemplazarlo mediante un gestor de secretos.
 - Los refresh tokens son aleatorios, de un solo uso y se almacenan solo como hashes SHA-256. Si se reutiliza uno ya rotado, se revoca su familia. Logout revoca los refresh tokens, mientras que los access tokens existentes expiran en un máximo de 15 minutos.
 - Swagger incluye **Authorize** para usar el esquema Bearer JWT en las operaciones protegidas.
 

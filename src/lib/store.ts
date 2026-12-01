@@ -287,6 +287,32 @@ export const Pasarela = {
 /* ---------------- Órdenes / boletas ---------------- */
 export const ESTADOS = ["En preparación", "Listo", "En camino", "Entregado"];
 
+function construirOrden(resumen, entrega, cliente, autorizacion, numero) {
+  const usuario = resumen.usuario;
+  const datosCliente = cliente || (usuario
+    ? { nombre: usuario.nombre, apellidos: usuario.apellidos, correo: usuario.correo }
+    : { nombre: "Invitado", apellidos: "", correo: "" });
+  const direccion = entrega.direccion ||
+    [entrega.calle, entrega.departamento].filter(Boolean).join(", ") + (entrega.comuna ? `, ${entrega.comuna}` : "");
+  return {
+    ...(numero ? { numero } : {}),
+    fecha: new Date().toISOString(),
+    cliente: `${datosCliente.nombre} ${datosCliente.apellidos}`.trim(),
+    datosCliente,
+    correo: datosCliente.correo,
+    items: resumen.lineas.map(l => ({
+      codigo: l.codigo, nombre: l.producto.nombre, categoria: l.producto.categoria,
+      cantidad: l.cantidad, unitario: l.unitario, tamano: l.tamano, mensaje: l.mensaje
+    })),
+    subtotal: resumen.subtotal,
+    descuento: resumen.descuentoTorta + resumen.descuentoPct,
+    total: resumen.total,
+    entrega: { ...entrega, direccion },
+    autorizacion,
+    estado: "En preparación"
+  };
+}
+
 export const Ordenes = {
   todas: () => db.ordenes.listar(),
   obtener: numero => db.ordenes.obtener(numero),
@@ -296,31 +322,23 @@ export const Ordenes = {
     return db.ordenes.actualizar(numero, { estado });
   },
   siguienteNumero: () => "B" + String(Ordenes.todas().length + 1).padStart(5, "0"),
+  confirmarDesdeAPI(orden) {
+    db.ordenes.crear(orden);
+    db.productos.reemplazar(Productos.todos().map(producto => {
+      const vendidos = orden.items
+        .filter(item => item.codigo === producto.codigo)
+        .reduce((total, item) => total + item.cantidad, 0);
+      return vendidos ? { ...producto, stock: Math.max(0, producto.stock - vendidos) } : producto;
+    }));
+    Carrito.vaciar();
+    return orden;
+  },
 
   /* Crea la orden, descuenta stock, marca la torta de cumpleaños y vacía el carrito.
      cliente: { nombre, apellidos, correo } · entrega: { fecha, calle, departamento, region, comuna, indicaciones } */
   crear(resumen, entrega, cliente = null, autorizacion = "") {
     const u = resumen.usuario;
-    const datosCliente = cliente || (u ? { nombre: u.nombre, apellidos: u.apellidos, correo: u.correo } : { nombre: "Invitado", apellidos: "", correo: "" });
-    const direccion = entrega.direccion ||
-      [entrega.calle, entrega.departamento].filter(Boolean).join(", ") + (entrega.comuna ? `, ${entrega.comuna}` : "");
-    const orden = {
-      numero: Ordenes.siguienteNumero(),
-      fecha: new Date().toISOString(),
-      cliente: `${datosCliente.nombre} ${datosCliente.apellidos}`.trim(),
-      datosCliente,
-      correo: datosCliente.correo,
-      items: resumen.lineas.map(l => ({
-        codigo: l.codigo, nombre: l.producto.nombre, categoria: l.producto.categoria,
-        cantidad: l.cantidad, unitario: l.unitario, tamano: l.tamano, mensaje: l.mensaje
-      })),
-      subtotal: resumen.subtotal,
-      descuento: resumen.descuentoTorta + resumen.descuentoPct,
-      total: resumen.total,
-      entrega: { ...entrega, direccion },
-      autorizacion,
-      estado: "En preparación"
-    };
+    const orden = construirOrden(resumen, entrega, cliente, autorizacion, Ordenes.siguienteNumero());
     db.ordenes.crear(orden);
 
     /* Descuenta stock */

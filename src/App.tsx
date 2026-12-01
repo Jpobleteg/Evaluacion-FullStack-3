@@ -1,5 +1,8 @@
 import { useEffect } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
+import { useAvisos } from "./context/AvisosContext.tsx";
+import { listarProductos } from "./lib/api.ts";
+import { db } from "./lib/store.ts";
 
 import LayoutTienda from "./components/LayoutTienda.tsx";
 import Inicio from "./pages/Inicio.tsx";
@@ -49,6 +52,20 @@ function SubirAlCambiar() {
 }
 
 export default function App() {
+  const avisar = useAvisos();
+
+  useEffect(() => {
+    const controlador = new AbortController();
+    listarProductos(controlador.signal).then(productos => {
+      db.productos.reemplazar(productos);
+    }).catch(error => {
+      if (error.name !== "AbortError") {
+        avisar(`No se pudo sincronizar el catálogo con el backend: ${error.message}`, "error");
+      }
+    });
+    return () => controlador.abort();
+  }, [avisar]);
+
   return (
     <>
       <SubirAlCambiar />

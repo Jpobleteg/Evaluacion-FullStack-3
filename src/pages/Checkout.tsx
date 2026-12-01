@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Carrito, Ordenes, Pasarela, Sesion, TARJETA_APROBADA, TARJETA_RECHAZADA, formatoCLP } from "../lib/store.ts";
+import { crearOrden, convertirOrden, ApiError } from "../lib/api.ts";
 import { Validar } from "../lib/validaciones.ts";
 import { IntentoPago, rangoEntrega, validarFechaEntrega } from "../lib/checkout.ts";
 import { useStore, useTitulo } from "../hooks/useStore.ts";
@@ -42,6 +44,8 @@ function valoresIniciales() {
 
 export function FormularioCheckout({ resumen: r }) {
   const navigate = useNavigate();
+  const [procesando, setProcesando] = useState(false);
+  const [errorApi, setErrorApi] = useState("");
   const rango = rangoEntrega();
   const conSesion = Boolean(r.usuario);
 
@@ -61,7 +65,7 @@ export function FormularioCheckout({ resumen: r }) {
   });
   const { valores: v, errores, campo, enviar, resumen: resumenErrores } = form;
 
-  const pagar = enviar(datos => {
+  const pagar = enviar(async datos => {
     const resumen = Carrito.resumen();
     const pago = Pasarela.procesar({ tarjeta: datos.tarjeta, total: resumen.total }, resumen.lineas);
     const { tarjeta, vencimiento, cvv, ...sinTarjeta } = datos;
@@ -71,9 +75,44 @@ export function FormularioCheckout({ resumen: r }) {
       region: datos.region, comuna: datos.comuna, indicaciones: datos.indicaciones.trim()
     };
     if (pago.aprobado) {
-      const orden = Ordenes.crear(resumen, entrega, cliente, pago.autorizacion);
-      IntentoPago.limpiar();
-      navigate(`/compra/exitosa/${orden.numero}`);
+      setProcesando(true);
+      setErrorApi("");
+      try {
+        const respuesta = await crearOrden({
+          items: resumen.lineas.map(linea => ({
+            code: linea.codigo,
+            quantity: linea.cantidad,
+            size: linea.tamano || "S",
+            message: linea.mensaje || ""
+          })),
+          customer: { name: cliente.nombre, surname: cliente.apellidos, email: cliente.correo },
+          delivery: {
+            date: entrega.fecha,
+            address: [entrega.calle, entrega.departamento].filter(Boolean).join(", "),
+            region: entrega.region,
+            commune: entrega.comuna,
+            instructions: entrega.indicaciones
+          },
+          coupon: Carrito.cupon() || (resumen.porcentaje === 10 ? "FELICES50" : undefined),
+          cardNumber: tarjeta.replace(/\s/g, "")
+        });
+        const orden = Ordenes.confirmarDesdeAPI(convertirOrden(respuesta, cliente, entrega, pago.autorizacion));
+        IntentoPago.limpiar();
+        navigate(`/compra/exitosa/${orden.numero}`);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 402) {
+          IntentoPago.guardar({
+            numero: "I" + String(Date.now()).slice(-8), fecha: new Date().toISOString(),
+            motivo: error.message, total: resumen.total,
+            finalTarjeta: tarjeta.replace(/\s/g, "").slice(-4), datos: sinTarjeta
+          });
+          navigate("/compra/error");
+        } else {
+          setErrorApi(error.message);
+        }
+      } finally {
+        setProcesando(false);
+      }
     } else {
       IntentoPago.guardar({
         numero: "I" + String(Date.now()).slice(-8), fecha: new Date().toISOString(),
@@ -104,6 +143,7 @@ export function FormularioCheckout({ resumen: r }) {
 
           <form noValidate onSubmit={pagar} className="mt-4">
             {resumenErrores && <div className="alert alert-danger" role="alert">{resumenErrores}</div>}
+            {errorApi && <div className="alert alert-danger" role="alert">{errorApi}</div>}
             {conSesion && <div className="alert alert-success py-2 small">Completamos tus datos desde tu cuenta. Puedes modificarlos para esta compra.</div>}
 
             <h2 className="h4 mt-2">Información del cliente</h2>
@@ -159,7 +199,9 @@ export function FormularioCheckout({ resumen: r }) {
               <div className="col-12 col-md-6"><ResumenCompra resumen={r} /></div>
               <div className="col-12 col-md-6 d-flex gap-2 justify-content-md-end">
                 <Link to="/carrito" className="btn btn-outline-secondary">Volver al carrito</Link>
-                <button type="submit" className="btn btn-primary btn-lg">Pagar ahora {formatoCLP(r.total).replace(" CLP", "")}</button>
+                <button type="submit" className="btn btn-primary btn-lg" disabled={procesando}>
+                  {procesando ? "Confirmando compra..." : `Pagar ahora ${formatoCLP(r.total).replace(" CLP", "")}`}
+                </button>
               </div>
             </div>
           </form>

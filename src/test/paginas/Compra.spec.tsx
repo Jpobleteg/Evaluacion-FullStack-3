@@ -4,7 +4,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import Checkout from "../../pages/Checkout.tsx";
 import CompraExitosa from "../../pages/CompraExitosa.tsx";
 import PagoFallido from "../../pages/PagoFallido.tsx";
-import { Carrito, Ordenes, Pasarela } from "../../lib/store.ts";
+import { Carrito, Ordenes, Pasarela, Productos } from "../../lib/store.ts";
 import { IntentoPago, rangoEntrega, validarFechaEntrega } from "../../lib/checkout.ts";
 import { datosLimpios, esperar, iniciarSesionComo, renderizar, rutaActual } from "../helpers.tsx";
 
@@ -27,9 +27,37 @@ function completarPago(tarjeta = "4111 1111 1111 1111") {
 const test = specify;
 
 describe("Flujo de compra", () => {
+  let fetchApi;
+
   beforeEach(() => {
     datosLimpios();
     Carrito.agregar("PI001", 2);
+    fetchApi = spyOn(window, "fetch").and.callFake(async (_url, opciones) => {
+      const solicitud = JSON.parse(opciones.body);
+      return {
+        ok: true,
+        status: 201,
+        json: async () => ({
+          number: "B00001",
+          createdAt: new Date().toISOString(),
+          customerName: "Rosa Pérez Rojas",
+          customerEmail: "rosa@gmail.com",
+          deliveryDate: solicitud.delivery.date,
+          deliveryAddress: solicitud.delivery.address,
+          deliveryRegion: solicitud.delivery.region,
+          deliveryCommune: solicitud.delivery.commune,
+          deliveryInstructions: solicitud.delivery.instructions,
+          subtotal: 10000,
+          discount: 5000,
+          total: 5000,
+          status: "EN_PREPARACION",
+          items: solicitud.items.map(item => ({
+            code: item.code, name: "Mousse de Chocolate", category: "Postres Individuales",
+            quantity: item.quantity, unitPrice: 5000, size: item.size, message: item.message
+          }))
+        })
+      };
+    });
   });
 
   test("valida la fecha de entrega (mínimo 2 días y sin domingos)", () => {
@@ -66,6 +94,29 @@ describe("Flujo de compra", () => {
     expect(await esperar(() => rutaActual() === "/compra/exitosa/B00001")).toBeTrue();
     expect(Ordenes.obtener("B00001").autorizacion).toBe("AUT123");
     expect(Carrito.items().length).toBe(0);
+    expect(fetchApi).toHaveBeenCalled();
+    const body = JSON.parse(fetchApi.calls.mostRecent().args[1].body);
+    expect(body.cardNumber).toBe("4111111111111111");
+    expect(body.cvv).toBeUndefined();
+    expect(body.vencimiento).toBeUndefined();
+    expect(Productos.buscar("PI001").stock).toBe(28);
+  });
+
+  it("si la API rechaza la orden, informa el error y conserva el carrito", async () => {
+    fetchApi.and.returnValue(Promise.resolve({
+      ok: false,
+      status: 409,
+      json: async () => ({ error: "Stock insuficiente para Mousse de Chocolate." })
+    }));
+    iniciarSesionComo("rosa@gmail.com");
+    renderizar(<Checkout />, { ruta: "/checkout" });
+    completarPago();
+    fireEvent.click(screen.getByRole("button", { name: /Pagar ahora/ }));
+
+    expect(await screen.findByText(/Stock insuficiente/)).toBeTruthy();
+    expect(rutaActual()).toBe("/checkout");
+    expect(Ordenes.todas()).toHaveSize(0);
+    expect(Carrito.items()).toHaveSize(1);
   });
 
   test("pago rechazado: guarda el intento y navega a la página de error", async () => {

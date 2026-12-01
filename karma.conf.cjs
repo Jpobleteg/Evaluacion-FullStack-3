@@ -3,6 +3,7 @@ module.exports = function (config) {
   config.set({
     frameworks: ["jasmine", "webpack"],
     files: [
+      { pattern: "src/test/setup.js", watched: false },
       { pattern: "src/test/**/*.spec.@(ts|tsx)", watched: false },
       { pattern: "public/img/**/*", watched: false, included: false, served: true }
     ],

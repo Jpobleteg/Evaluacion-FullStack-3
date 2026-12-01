@@ -41,7 +41,7 @@ describe("<Header />", () => {
     const input = screen.getAllByPlaceholderText("Buscar…")[0];
     fireEvent.change(input, { target: { value: "manjar" } });
     expect(input.value).toBe("manjar");
-    fireEvent.submtest(input.closest("form"));
+    fireEvent.submit(input.closest("form"));
     expect(await esperar(() => rutaActual() === "/productos?q=manjar")).toBeTrue();
   });
 

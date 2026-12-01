@@ -1,0 +1,1 @@
+window.specify = window.it;

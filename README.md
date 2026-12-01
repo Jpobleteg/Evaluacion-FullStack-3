@@ -29,7 +29,7 @@ Se mantiene el diseño, los datos, las validaciones y las reglas de negocio del 
 
 La base de datos usa PostgreSQL en Docker. El backend de `server/` usa Spring Boot, Spring Data JPA, Flyway y Spring Security. Flyway crea el esquema al iniciar, y la aplicación carga las categorías, productos y cuentas de demostración cuando faltan.
 
-La interfaz React conserva su almacenamiento local existente; el servicio Spring Boot expone el API REST documentado para que el frontend pueda conectarse a PostgreSQL.
+El catálogo que usa la tienda se sincroniza con Spring Boot al iniciar. Las compras se procesan en el backend y PostgreSQL conserva las órdenes e inventario.
 
 1. Inicia PostgreSQL y la API:
    ```bash
@@ -69,6 +69,21 @@ Las pruebas de integración de `server/` usan H2 en memoria y revisan conexión,
 - Protege el mantenimiento del catálogo y los reportes para administradores; vendedores pueden actualizar estados de órdenes.
 - Usa HTTP Basic y roles `ADMINISTRADOR`, `VENDEDOR` y `CLIENTE`; Swagger incluye la opción **Authorize** para las operaciones protegidas.
 
+## Integración frontend/backend
+
+- Al iniciar, React solicita `GET /api/products` y adapta los campos de la respuesta al modelo de catálogo que ya usa la interfaz.
+- Al pagar, el frontend envía `POST /api/orders` con líneas, entrega, datos del cliente y tarjeta de prueba. Spring Boot valida el pago y la fecha, calcula el total desde los precios del servidor, comprueba el stock y registra la orden y el descuento de inventario dentro de una transacción PostgreSQL.
+- La respuesta `OrderResponse` se convierte al modelo local que muestran la boleta y el panel. El inventario local se actualiza al confirmar; una nueva carga vuelve a sincronizarlo desde la API. Errores HTTP se muestran en el checkout y el carrito se conserva.
+- La tarjeta de prueba se transmite al backend para validar la pasarela simulada; no se guarda en el navegador ni en PostgreSQL. No usar tarjetas reales en este entorno de demostración.
+- Vite reenvía `/api` a Spring Boot en `localhost:8080`; `GET /api/health` permite comprobar la API y su conexión con PostgreSQL.
+
+Para validar la API:
+```bash
+npm test
+npm run build
+mvn -f server/pom.xml test
+```
+
 
 ### Cuentas de prueba
 
@@ -82,11 +97,11 @@ Cliente (65 años, 50% dcto.) / rosa@gmail.com / rosa1234
 
 ## Qué cambió respecto a la versión HTML
 
-- Las páginas son componentes React; el header, la barra de sesión y el footer se escriben una sola vez.
+- Las páginas son componentes React + TypeScript; el header, la barra de sesión y el footer se escriben una sola vez.
 - El HTML que antes se armaba con `innerHTML` ahora es JSX (React escapa el texto solo, ya no hace falta `escapar()`).
 - La validación se hace con el hook `useFormulario`, con los mismos mensajes y momentos de validación.
 - El control de acceso por rol del panel se hace con el componente `<RequiereRol>` en las rutas.
-- La lógica de negocio (`store.js`, `validaciones.js`, `data.js`) es la misma, ahora como módulos ES.
+- La lógica de negocio (`store.ts`, `validaciones.ts`, `data.ts`) es la misma, ahora como módulos ES.
 
 
 ## Roles

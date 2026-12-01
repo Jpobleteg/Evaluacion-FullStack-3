@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useRef, useState } from "react"
 
 /* Avisos flotantes (toast de Bootstrap) disponibles en toda la app:
    const avisar = useAvisos();  avisar("Mensaje", "ok" | "error") */
-const AvisosContext = createContext(() => {});
+const AvisosContext = createContext<(mensaje: string, tipo?: "ok" | "error") => void>(() => {});
 
 export function AvisosProvider({ children }) {
   const [avisos, setAvisos] = useState([]);

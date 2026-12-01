@@ -1,11 +1,4 @@
-/* =========================================================
-   Pastelería Mil Sabores — Tema sobre Bootstrap 5
-   Bootstrap aporta la grilla responsiva y los componentes
-   (navbar, cards, formularios, tablas, badges, alertas).
-   Este archivo aplica el diseño visual del equipo:
-   fondo blanco, bordó y rosa oscuro, botones redondeados,
-   Licorice para títulos y Sulphur Point para el texto.
-   ========================================================= */
+
 @import url("https://fonts.googleapis.com/css2?family=Licorice&family=Sulphur+Point:wght@300;400;700&display=swap");
 
 :root {
@@ -100,7 +93,8 @@ h3, h4, h5, h6 { color: var(--ms-texto); font-weight: 700; }
 .card { border: 0; --bs-card-bg: #fff; box-shadow: 0 6px 18px rgba(93, 64, 55, .12); }
 .card-producto { transition: transform .2s, box-shadow .2s; }
 .card-producto:hover { transform: translateY(-4px); box-shadow: 0 10px 24px rgba(93, 64, 55, .15); }
-.card-producto .card-img-top { aspect-ratio: 4 / 3; object-fit: cover; background: var(--ms-crema); }
+.card-producto .card-img-top {  aspect-ratio: 1; object-fit: cover; background: var(--ms-rosa-claro); }
+
 .card-producto .categoria { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ms-texto-suave); font-weight: 700; }
 .card-producto .card-title a { color: var(--ms-texto); text-decoration: none; }
 .card-producto .card-title a:hover { text-decoration: underline; }

@@ -33,19 +33,35 @@ El catálogo que usa la tienda se sincroniza con Spring Boot al iniciar. Las com
 
 1. Inicia PostgreSQL y la API:
    ```bash
+   export JWT_SECRET_BASE64="$(openssl rand -base64 48)"
+   export DEMO_USERS_ENABLED=true
    docker compose up -d --build
    ```
+   En PowerShell puedes generar el secreto de desarrollo con:
+   ```powershell
+   $bytes = New-Object byte[] 48
+   $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+   $rng.GetBytes($bytes)
+   $env:JWT_SECRET_BASE64 = [Convert]::ToBase64String($bytes)
+   $rng.Dispose()
+   $env:DEMO_USERS_ENABLED = "true"
+   ```
+   Las cuentas de demostración solo se crean con `DEMO_USERS_ENABLED=true`; no habilites esta opción fuera de desarrollo/pruebas. No guardes secretos en el repositorio. Usa un gestor de secretos y HTTPS en despliegues. En producción, provisiona la cuenta administradora inicial mediante un proceso operativo de confianza y con una contraseña BCrypt.
 2. Comprueba la conexión en <http://localhost:8080/api/health>. La respuesta debe incluir `"database":"connected"`.
 3. Inicia el frontend en otra terminal con `npm run dev`.
 
 Para ejecutar Spring Boot fuera de Docker, inicia primero la base con `docker compose up -d db` y después ejecuta `mvn -f server/pom.xml spring-boot:run`.
 
-La documentación interactiva Swagger está en <http://localhost:8080/swagger-ui.html> y el documento OpenAPI en <http://localhost:8080/v3/api-docs>. Swagger permite enviar solicitudes con HTTP Basic. Las cuentas de administrador y vendedor de la sección de abajo se siembran con contraseñas cifradas.
+La documentación interactiva Swagger está en <http://localhost:8080/swagger-ui.html> y el documento OpenAPI en <http://localhost:8080/v3/api-docs>. Para probar rutas protegidas, inicia sesión en `/api/auth/login` y usa el access token con **Authorize**. Las cuentas de demostración se siembran con contraseñas cifradas.
 
 Las pruebas de integración de `server/` usan H2 en memoria y revisan conexión, CRUD de categorías/productos/usuarios/órdenes y publicación de rutas en OpenAPI. Se ejecutan con `mvn -f server/pom.xml test`.
 
 ### Endpoints principales
 
+- `POST /api/auth/login`: valida correo y contraseña con BCrypt y devuelve un access token JWT de 15 minutos más un refresh token aleatorio de 7 días.
+- `POST /api/auth/refresh`: canjea un refresh token por un nuevo par; cada renovación rota el refresh token anterior.
+- `POST /api/auth/logout`: revoca la familia del refresh token enviado.
+- Para rutas protegidas, envía `Authorization: Bearer <accessToken>`.
 - `GET /api/health`: comprueba la conexión PostgreSQL.
 - `GET`, `POST`, `PUT /{id}` y `DELETE /{id}` en `/api/categories` y `/api/products`: CRUD del catálogo. Las lecturas son públicas; la escritura requiere administrador.
 - `GET`, `POST`, `PUT /{run}` y `DELETE /{run}` en `/api/users`: CRUD de usuarios, solo administrador. Las contraseñas se guardan con BCrypt y nunca se devuelven en las respuestas.
@@ -67,7 +83,10 @@ Las pruebas de integración de `server/` usan H2 en memoria y revisan conexión,
 - Bloquea las filas de productos al crear una orden para impedir sobreventa; el pedido, sus líneas y el descuento de stock se confirman juntos o se revierten juntos.
 - Impide eliminar categorías que aún tienen productos.
 - Protege el mantenimiento del catálogo y los reportes para administradores; vendedores pueden actualizar estados de órdenes.
-- Usa HTTP Basic y roles `ADMINISTRADOR`, `VENDEDOR` y `CLIENTE`; Swagger incluye la opción **Authorize** para las operaciones protegidas.
+- Usa access tokens JWT firmados con HS256 y roles `ADMINISTRADOR`, `VENDEDOR` y `CLIENTE`. Las operaciones protegidas conservan sus permisos por rol; los clientes solo consultan sus órdenes.
+- El secreto de firma se configura con `JWT_SECRET_BASE64` y debe contener al menos 32 bytes aleatorios codificados en Base64. No se usa un secreto de respaldo en el código.
+- Los refresh tokens son aleatorios, de un solo uso y se almacenan solo como hashes SHA-256. Si se reutiliza uno ya rotado, se revoca su familia. Logout revoca los refresh tokens, mientras que los access tokens existentes expiran en un máximo de 15 minutos.
+- Swagger incluye **Authorize** para usar el esquema Bearer JWT en las operaciones protegidas.
 
 ## Integración frontend/backend
 
@@ -86,6 +105,8 @@ mvn -f server/pom.xml test
 
 
 ### Cuentas de prueba
+
+Estas cuentas solo se siembran cuando `DEMO_USERS_ENABLED=true`:
 
 Rol / Correo / Contraseña 
 

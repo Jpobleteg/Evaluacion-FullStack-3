@@ -27,6 +27,8 @@ services:
       DATABASE_USER: mil_sabores
       DATABASE_PASSWORD: mil_sabores_dev
       CORS_ORIGINS: http://localhost:5174,http://localhost:5173
+      DEMO_USERS_ENABLED: ${DEMO_USERS_ENABLED:-false}
+      JWT_SECRET_BASE64: ${JWT_SECRET_BASE64:?Define JWT_SECRET_BASE64 with a generated Base64 secret}
     ports:
       - "8080:8080"
     depends_on:

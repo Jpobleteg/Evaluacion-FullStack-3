@@ -1,22 +1,61 @@
 package cl.milsabores.api;
 
+import cl.milsabores.api.dto.ApiDtos.AuthResponse;
+import cl.milsabores.api.dto.ApiDtos.LoginRequest;
+import cl.milsabores.api.dto.ApiDtos.LogoutRequest;
+import cl.milsabores.api.dto.ApiDtos.RefreshRequest;
+import cl.milsabores.api.repository.RefreshTokenRepository;
+import cl.milsabores.api.repository.UserRepository;
+import cl.milsabores.api.service.JwtTokenService;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidationException;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Base64;
+import java.util.HexFormat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class RestApiIntegrationTest {
+    private static final String TEST_JWT_SECRET = generateTestJwtSecret();
+
     @Autowired MockMvc mvc;
+    @Autowired ObjectMapper objectMapper;
+    @Autowired JwtEncoder jwtEncoder;
+    @Autowired JwtDecoder jwtDecoder;
+    @Autowired UserRepository users;
+    @Autowired RefreshTokenRepository refreshTokens;
+
+    @DynamicPropertySource
+    static void jwtProperties(DynamicPropertyRegistry registry) {
+        registry.add("app.security.jwt.secret-base64", () -> TEST_JWT_SECRET);
+    }
+
+    private static String generateTestJwtSecret() {
+        byte[] secret = new byte[48];
+        new SecureRandom().nextBytes(secret);
+        return Base64.getEncoder().encodeToString(secret);
+    }
 
     @Test
     void healthChecksDatabaseConnection() throws Exception {
@@ -33,12 +72,96 @@ class RestApiIntegrationTest {
             .andExpect(jsonPath("$.paths['/api/products/{code}'].put").exists())
             .andExpect(jsonPath("$.paths['/api/products/{code}'].delete").exists())
             .andExpect(jsonPath("$.paths['/api/categories'].post").exists())
-            .andExpect(jsonPath("$.components.securitySchemes.basicAuth").exists());
+            .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
+            .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.bearerFormat").value("JWT"));
+    }
+
+    @Test
+    void loginRejectsInvalidCredentialsAndEnforcesJwtRoles() throws Exception {
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"admin@duoc.cl\",\"password\":\"incorrecta\"}"))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/users")).andExpect(status().isUnauthorized());
+
+        String customerToken = login("rosa@gmail.com", "rosa1234").accessToken();
+        mvc.perform(get("/api/users").with(bearer(customerToken))).andExpect(status().isForbidden());
+
+        String adminToken = login("admin@duoc.cl", "admin123").accessToken();
+        mvc.perform(get("/api/users").with(bearer(adminToken))).andExpect(status().isOk());
+    }
+
+    @Test
+    void rejectsTamperedJwt() throws Exception {
+        String token = login("admin@duoc.cl", "admin123").accessToken();
+        String tamperedToken = token.substring(0, token.lastIndexOf('.') + 1) + "invalid-signature";
+        mvc.perform(get("/api/users").with(bearer(tamperedToken))).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void jwtValidationRejectsExpiredTokensAndUnexpectedAudiences() {
+        var admin = users.findByEmailIgnoreCase("admin@duoc.cl").orElseThrow();
+        JwtTokenService expiredTokenService = new JwtTokenService(
+            jwtEncoder,
+            Clock.offset(Clock.systemUTC(), Duration.ofHours(-1)),
+            "mil-sabores-api",
+            "mil-sabores-api",
+            Duration.ofMinutes(15)
+        );
+        JwtTokenService wrongAudienceTokenService = new JwtTokenService(
+            jwtEncoder,
+            Clock.systemUTC(),
+            "mil-sabores-api",
+            "unexpected-audience",
+            Duration.ofMinutes(15)
+        );
+
+        assertThrows(JwtValidationException.class,
+            () -> jwtDecoder.decode(expiredTokenService.issue(admin).value()));
+        assertThrows(JwtValidationException.class,
+            () -> jwtDecoder.decode(wrongAudienceTokenService.issue(admin).value()));
+    }
+
+    @Test
+    void rotatesRefreshTokensAndRevokesReusedTokenFamily() throws Exception {
+        AuthResponse initial = login("admin@duoc.cl", "admin123");
+        AuthResponse rotated = refresh(initial.refreshToken());
+
+        assertNotEquals(initial.refreshToken(), rotated.refreshToken());
+        mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(
+                    new RefreshRequest(initial.refreshToken()))))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/users").with(bearer(rotated.accessToken())))
+            .andExpect(status().isOk());
+
+        mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(
+                    new RefreshRequest(rotated.refreshToken()))))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void logoutRevokesRefreshToken() throws Exception {
+        AuthResponse session = login("admin@duoc.cl", "admin123");
+        String refreshTokenHash = HexFormat.of().formatHex(
+            MessageDigest.getInstance("SHA-256").digest(session.refreshToken().getBytes(StandardCharsets.UTF_8))
+        );
+        assertTrue(refreshTokens.findById(refreshTokenHash).isPresent());
+        assertFalse(refreshTokens.findById(session.refreshToken()).isPresent());
+
+        mvc.perform(post("/api/auth/logout").contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(
+                    new LogoutRequest(session.refreshToken()))))
+            .andExpect(status().isNoContent());
+        mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(
+                    new RefreshRequest(session.refreshToken()))))
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
     void categoriesCanBeCreatedReadUpdatedAndDeleted() throws Exception {
-        var admin=httpBasic("admin@duoc.cl","admin123");
+        var admin=bearer(login("admin@duoc.cl","admin123").accessToken());
         mvc.perform(post("/api/categories").with(admin).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Categoría de prueba\",\"description\":\"Creada en integración\"}"))
             .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value("categoria-de-prueba"));
@@ -52,7 +175,7 @@ class RestApiIntegrationTest {
 
     @Test
     void productsCanBeCreatedReadUpdatedAndDeleted() throws Exception {
-        var admin=httpBasic("admin@duoc.cl","admin123");
+        var admin=bearer(login("admin@duoc.cl","admin123").accessToken());
         String initial="{\"code\":\"QA900\",\"categoryId\":\"tortas-cuadradas\",\"name\":\"Producto de prueba\",\"description\":\"Inicial\",\"price\":12000,\"offerPrice\":null,\"stock\":5,\"criticalStock\":1,\"customizable\":false,\"image\":\"\"}";
         mvc.perform(post("/api/products").with(admin).contentType(MediaType.APPLICATION_JSON).content(initial))
             .andExpect(status().isCreated()).andExpect(jsonPath("$.code").value("QA900"));
@@ -66,7 +189,7 @@ class RestApiIntegrationTest {
 
     @Test
     void usersCanBeCreatedReadUpdatedAndDeletedWithoutReturningPassword() throws Exception {
-        var admin=httpBasic("admin@duoc.cl","admin123");
+        var admin=bearer(login("admin@duoc.cl","admin123").accessToken());
         String initial="{\"run\":\"88000001\",\"firstName\":\"Test\",\"lastName\":\"User\",\"email\":\"test.user@example.com\",\"password\":\"clave123\",\"birthDate\":\"1995-04-12\",\"role\":\"CLIENTE\",\"region\":\"Metropolitana\",\"commune\":\"Santiago\",\"address\":\"Calle 1\",\"promoCode\":\"\"}";
         mvc.perform(post("/api/users").with(admin).contentType(MediaType.APPLICATION_JSON).content(initial))
             .andExpect(status().isCreated()).andExpect(jsonPath("$.run").value("88000001")).andExpect(jsonPath("$.passwordHash").doesNotExist());
@@ -80,7 +203,7 @@ class RestApiIntegrationTest {
 
     @Test
     void orderCrudKeepsStockConsistent() throws Exception {
-        var admin=httpBasic("admin@duoc.cl","admin123");
+        var admin=bearer(login("admin@duoc.cl","admin123").accessToken());
         mvc.perform(get("/api/products/TC001")).andExpect(status().isOk()).andExpect(jsonPath("$.stock").value(10));
         LocalDate delivery=LocalDate.now().plusDays(2);
         while(delivery.getDayOfWeek().getValue()==7)delivery=delivery.plusDays(1);
@@ -95,5 +218,35 @@ class RestApiIntegrationTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("LISTO"));
         mvc.perform(delete("/api/orders/"+number).with(admin)).andExpect(status().isNoContent());
         mvc.perform(get("/api/products/TC001")).andExpect(status().isOk()).andExpect(jsonPath("$.stock").value(10));
+    }
+
+    private AuthResponse login(String email, String password) throws Exception {
+        String response = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new LoginRequest(email, password))))
+            .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+        return objectMapper.readValue(response, AuthResponse.class);
+    }
+
+    private AuthResponse refresh(String refreshToken) throws Exception {
+        String response = mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(
+                    new RefreshRequest(refreshToken))))
+            .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+        return objectMapper.readValue(response, AuthResponse.class);
+    }
+
+    private RequestPostProcessor bearer(String token) {
+        return request -> {
+            request.addHeader("Authorization", "Bearer " + token);
+            return request;
+        };
     }
 }

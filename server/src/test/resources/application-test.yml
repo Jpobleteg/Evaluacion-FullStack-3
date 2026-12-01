@@ -14,3 +14,5 @@ spring:
       schema-locations: classpath:order-sequence.sql
 app:
   cors-origins: http://localhost:5173
+  security:
+    demo-users-enabled: true

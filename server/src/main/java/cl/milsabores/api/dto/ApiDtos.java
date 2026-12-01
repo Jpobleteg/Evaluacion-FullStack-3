@@ -33,6 +33,12 @@ public final class ApiDtos {
     public record UserResponse(String run, String firstName, String lastName, String email, LocalDate birthDate,
         UserRole role, String region, String commune, String address, String promoCode, Integer freeCakeYear) {}
 
+    public record LoginRequest(@NotBlank @Email String email, @NotBlank @Size(max=100) String password) {}
+    public record RefreshRequest(@NotBlank @Size(max=128) String refreshToken) {}
+    public record LogoutRequest(@NotBlank @Size(max=128) String refreshToken) {}
+    public record AuthResponse(String accessToken, String tokenType, long expiresIn,
+        String refreshToken, long refreshExpiresIn) {}
+
     public record OrderLineRequest(@NotBlank String code, @NotNull @Min(1) @Max(10) Integer quantity,
         @Pattern(regexp="S|M|L") String size, @Size(max=50) String message) {}
     public record CustomerRequest(@NotBlank String name, String surname, @Email String email) {}

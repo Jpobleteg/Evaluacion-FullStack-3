@@ -7,6 +7,6 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
-@OpenAPIDefinition(info=@Info(title="Pastelería Mil Sabores API",version="1.0",description="API REST para catálogo, usuarios, órdenes y contacto."),security=@SecurityRequirement(name="basicAuth"))
-@SecurityScheme(name="basicAuth",type=SecuritySchemeType.HTTP,scheme="basic",description="Cuentas de demostración administradas por la aplicación.")
+@OpenAPIDefinition(info=@Info(title="Pastelería Mil Sabores API",version="1.0",description="API REST para catálogo, usuarios, órdenes y contacto."),security=@SecurityRequirement(name="bearerAuth"))
+@SecurityScheme(name="bearerAuth",type=SecuritySchemeType.HTTP,scheme="bearer",bearerFormat="JWT",description="Access token JWT obtenido en /api/auth/login.")
 public class OpenApiConfig {}

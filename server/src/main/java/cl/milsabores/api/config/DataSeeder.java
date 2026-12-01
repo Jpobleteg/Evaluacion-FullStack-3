@@ -3,6 +3,7 @@ import cl.milsabores.api.model.*;
 import cl.milsabores.api.repository.CategoryRepository;
 import cl.milsabores.api.repository.ProductRepository;
 import cl.milsabores.api.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -14,7 +15,11 @@ import java.util.stream.Collectors;
 @Component
 public class DataSeeder implements CommandLineRunner {
     private final CategoryRepository categories; private final ProductRepository products; private final UserRepository users; private final PasswordEncoder encoder;
-    public DataSeeder(CategoryRepository categories,ProductRepository products,UserRepository users,PasswordEncoder encoder){this.categories=categories;this.products=products;this.users=users;this.encoder=encoder;}
+    private final boolean demoUsersEnabled;
+    public DataSeeder(CategoryRepository categories,ProductRepository products,UserRepository users,PasswordEncoder encoder,
+                      @Value("${app.security.demo-users-enabled:false}") boolean demoUsersEnabled){
+        this.categories=categories;this.products=products;this.users=users;this.encoder=encoder;this.demoUsersEnabled=demoUsersEnabled;
+    }
     @Override public void run(String... args){
         List<CategorySeed> categoryData=List.of(
             new CategorySeed("tortas-cuadradas","Tortas Cuadradas","Tortas para celebraciones grandes."),
@@ -45,9 +50,11 @@ public class DataSeeder implements CommandLineRunner {
             new ProductSeed("TE001","Tortas Especiales","Torta Especial de Cumpleaños",55000,49000,7,2,true),
             new ProductSeed("TE002","Tortas Especiales","Torta Especial de Boda",60000,null,3,1,true));
         for(ProductSeed p:productData)if(!products.existsById(p.code()))products.save(new Product(p.code(),byName.get(p.category()),p.name(),"Producto artesanal de Pastelería Mil Sabores.",p.price(),p.offer(),p.stock(),p.critical(),p.customizable(),"img/productos/"+p.code()+".svg"));
-        addUser("190110222","Ana","Torres Muñoz","admin@duoc.cl","admin123","1990-05-14",UserRole.ADMINISTRADOR,"Región Metropolitana de Santiago","Santiago","Av. Libertador Bernardo O'Higgins 1234","");
-        addUser("112223339","Pedro","Soto Lagos","vendedor@duoc.cl","vende123","1985-10-02",UserRole.VENDEDOR,"Región Metropolitana de Santiago","Providencia","Av. Providencia 2020","");
-        addUser("76543216","Rosa","Pérez Rojas","rosa@gmail.com","rosa1234","1965-03-21",UserRole.CLIENTE,"Región del Biobío","Concepción","Calle Barros Arana 45","FELICES50");
+        if(demoUsersEnabled){
+            addUser("190110222","Ana","Torres Muñoz","admin@duoc.cl","admin123","1990-05-14",UserRole.ADMINISTRADOR,"Región Metropolitana de Santiago","Santiago","Av. Libertador Bernardo O'Higgins 1234","");
+            addUser("112223339","Pedro","Soto Lagos","vendedor@duoc.cl","vende123","1985-10-02",UserRole.VENDEDOR,"Región Metropolitana de Santiago","Providencia","Av. Providencia 2020","");
+            addUser("76543216","Rosa","Pérez Rojas","rosa@gmail.com","rosa1234","1965-03-21",UserRole.CLIENTE,"Región del Biobío","Concepción","Calle Barros Arana 45","FELICES50");
+        }
     }
     private void addUser(String run,String first,String last,String email,String password,String birthday,UserRole role,String region,String commune,String address,String promo){
         if(!users.existsById(run))users.save(new UserAccount(run,first,last,email,encoder.encode(password),LocalDate.parse(birthday),role,region,commune,address,promo));

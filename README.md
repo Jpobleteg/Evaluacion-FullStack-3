@@ -57,6 +57,17 @@ Para ejecutar Spring Boot fuera de Docker, inicia primero la base con `docker co
 
 La documentación interactiva Swagger está en <http://localhost:8080/swagger-ui.html> y el documento OpenAPI en <http://localhost:8080/v3/api-docs>. Para probar rutas protegidas, inicia sesión en `/api/auth/login` y usa el access token con **Authorize**. Las cuentas de demostración se siembran con contraseñas cifradas.
 
+Con los servicios iniciados (`docker compose up -d`), abre Swagger UI desde PowerShell:
+```powershell
+Start-Process "http://localhost:8080/swagger-ui.html"
+```
+
+Para listar las rutas disponibles desde PowerShell:
+```powershell
+$openApi = Invoke-RestMethod "http://localhost:8080/v3/api-docs"
+$openApi.paths.PSObject.Properties.Name
+```
+
 Las pruebas de integración de `server/` usan H2 en memoria y revisan conexión, CRUD de categorías/productos/usuarios/órdenes y publicación de rutas en OpenAPI. Se ejecutan con `mvn -f server/pom.xml test`.
 
 ### Endpoints principales

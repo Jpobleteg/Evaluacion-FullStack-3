@@ -59,7 +59,7 @@ public class OrderService {
             if(freeCake.isPresent()){cakeDiscount=freeCake.get().unitPrice();birthdayUsed=true;}
         }
         int percentage=0;
-        if(user!=null&&Period.between(user.getBirthDate(),LocalDate.now()).getYears()>=50)percentage=50;
+        if(user!=null&&user.getBirthDate()!=null&&Period.between(user.getBirthDate(),LocalDate.now()).getYears()>=50)percentage=50;
         else if((user!=null&&"FELICES50".equalsIgnoreCase(user.getPromoCode()))||VALID_COUPONS.contains(request.coupon()==null?"":request.coupon().trim().toUpperCase()))percentage=10;
         int percentDiscount=(int)Math.round((subtotal-cakeDiscount)*percentage/100.0); int discount=cakeDiscount+percentDiscount;
         int total=Math.max(0,subtotal-discount);
@@ -86,7 +86,7 @@ public class OrderService {
     }
 
     private CustomerOrder find(String number){return orders.findById(number).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"La orden no existe."));}
-    private boolean isBirthdayBenefit(UserAccount user,int year){LocalDate birthday=user.getBirthDate();return user.getEmail().toLowerCase().endsWith("@duoc.cl")&&birthday.getMonth()==LocalDate.now().getMonth()&&birthday.getDayOfMonth()==LocalDate.now().getDayOfMonth()&&!Objects.equals(user.getFreeCakeYear(),year);}
+    private boolean isBirthdayBenefit(UserAccount user,int year){LocalDate birthday=user.getBirthDate();return birthday!=null&&user.getEmail().toLowerCase().endsWith("@duoc.cl")&&birthday.getMonth()==LocalDate.now().getMonth()&&birthday.getDayOfMonth()==LocalDate.now().getDayOfMonth()&&!Objects.equals(user.getFreeCakeYear(),year);}
     private boolean isCake(Product p){return p.getName().toLowerCase().matches(".*(torta|cheesecake).*")||p.getCategory().getName().startsWith("Tortas");}
     private void validateDelivery(LocalDate date){long days=ChronoUnit.DAYS.between(LocalDate.now(),date);if(days<2)throw bad("La entrega debe ser al menos en 2 días más.");if(days>60)throw bad("Solo aceptamos pedidos hasta 60 días en adelante.");if(date.getDayOfWeek().getValue()==7)throw bad("No hacemos entregas los domingos.");}
     private boolean luhn(String value){int sum=0;boolean doubleDigit=false;for(int i=value.length()-1;i>=0;i--){int digit=value.charAt(i)-'0';if(doubleDigit){digit*=2;if(digit>9)digit-=9;}sum+=digit;doubleDigit=!doubleDigit;}return sum%10==0;}

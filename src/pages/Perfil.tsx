@@ -10,7 +10,17 @@ export default function Perfil() {
   useTitulo("Mi perfil | Pastelería Mil Sabores");
   const avisar = useAvisos();
   const usuario = Sesion.usuario();
+  const estadoSesion = Sesion.estado();
 
+  if (estadoSesion === "loading") return <p className="p-4" role="status">Verificando la sesión…</p>;
+  if (estadoSesion === "error") {
+    return (
+      <div className="alert alert-danger m-4" role="alert">
+        No se pudo verificar tu sesión.
+        <button type="button" className="btn btn-link" onClick={() => { void Sesion.restaurar(); }}>Reintentar</button>
+      </div>
+    );
+  }
   if (!usuario) return <Navigate to="/login?volver=/perfil" replace />;
 
   const compras = Ordenes.delCliente(usuario.correo).reverse();

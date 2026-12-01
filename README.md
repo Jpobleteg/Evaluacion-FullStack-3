@@ -58,9 +58,10 @@ Las pruebas de integración de `server/` usan H2 en memoria y revisan conexión,
 
 ### Endpoints principales
 
-- `POST /api/auth/login`: valida correo y contraseña con BCrypt y devuelve un access token JWT de 15 minutos más un refresh token aleatorio de 7 días.
-- `POST /api/auth/refresh`: canjea un refresh token por un nuevo par; cada renovación rota el refresh token anterior.
-- `POST /api/auth/logout`: revoca la familia del refresh token enviado.
+- `POST /api/auth/register`: crea una cuenta de cliente y establece una sesión.
+- `POST /api/auth/login`: valida correo y contraseña con BCrypt, devuelve un access token JWT de 15 minutos y establece el refresh token aleatorio de 7 días en una cookie `HttpOnly`.
+- `POST /api/auth/refresh`: lee la cookie `HttpOnly`, rota el refresh token y devuelve un nuevo access token.
+- `POST /api/auth/logout`: revoca la familia del refresh token y elimina la cookie.
 - Para rutas protegidas, envía `Authorization: Bearer <accessToken>`.
 - `GET /api/health`: comprueba la conexión PostgreSQL.
 - `GET`, `POST`, `PUT /{id}` y `DELETE /{id}` en `/api/categories` y `/api/products`: CRUD del catálogo. Las lecturas son públicas; la escritura requiere administrador.
@@ -91,6 +92,8 @@ Las pruebas de integración de `server/` usan H2 en memoria y revisan conexión,
 ## Integración frontend/backend
 
 - Al iniciar, React solicita `GET /api/products` y adapta los campos de la respuesta al modelo de catálogo que ya usa la interfaz.
+- El frontend restaura la sesión al cargar mediante `POST /api/auth/refresh`. El access token se conserva solo en memoria; el refresh token permanece en una cookie `HttpOnly`, `SameSite=Strict`, limitada a `/api/auth`. Las solicitudes protegidas incluyen el access token Bearer y una respuesta 401 provoca como máximo una renovación y un reintento. El estado de autenticación y los tokens no se guardan en `localStorage`.
+- Iniciar sesión y registrarse usan el backend; el logout solicita la revocación de la sesión en el servidor.
 - Al pagar, el frontend envía `POST /api/orders` con líneas, entrega, datos del cliente y tarjeta de prueba. Spring Boot valida el pago y la fecha, calcula el total desde los precios del servidor, comprueba el stock y registra la orden y el descuento de inventario dentro de una transacción PostgreSQL.
 - La respuesta `OrderResponse` se convierte al modelo local que muestran la boleta y el panel. El inventario local se actualiza al confirmar; una nueva carga vuelve a sincronizarlo desde la API. Errores HTTP se muestran en el checkout y el carrito se conserva.
 - La tarjeta de prueba se transmite al backend para validar la pasarela simulada; no se guarda en el navegador ni en PostgreSQL. No usar tarjetas reales en este entorno de demostración.

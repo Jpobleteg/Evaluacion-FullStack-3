@@ -22,7 +22,7 @@ public class UserAccount {
     private String email;
     @Column(name = "password_hash", nullable = false, length = 100)
     private String passwordHash;
-    @Column(name = "birth_date", nullable = false)
+    @Column(name = "birth_date")
     private LocalDate birthDate;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

@@ -113,6 +113,8 @@ export const LS = {
   VERSION: "ms_version"
 };
 
+if (typeof localStorage !== "undefined") localStorage.removeItem(LS.SESION);
+
 /* Si los datos guardados son de una versión anterior, recarga catálogo y categorías */
 if (typeof localStorage !== "undefined" && localStorage.getItem(LS.VERSION) !== VERSION_DATOS) {
   localStorage.setItem(LS.PRODUCTOS, JSON.stringify(PRODUCTOS_BASE));

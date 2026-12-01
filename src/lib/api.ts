@@ -1,3 +1,5 @@
+import { Sesion } from "./store.ts";
+
 interface ApiProduct {
   code: string;
   category: string;
@@ -40,6 +42,7 @@ export interface ApiOrder {
 
 export interface NuevaOrden {
   items: Array<{ code: string; quantity: number; size: string; message: string }>;
+  userRun?: string;
   customer: { name: string; surname: string; email: string };
   delivery: { date: string; address: string; region: string; commune: string; instructions: string };
   coupon?: string;
@@ -55,14 +58,34 @@ export class ApiError extends Error {
 
 async function solicitar<T>(ruta: string, opciones: RequestInit = {}): Promise<T> {
   let respuesta: Response;
-  try {
-    respuesta = await fetch(`/api${ruta}`, {
+  const enviar = async (token: string | null) => {
+    const headers = new Headers(opciones.headers);
+    headers.set("Accept", "application/json");
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    return fetch(`/api${ruta}`, {
       ...opciones,
-      headers: { Accept: "application/json", ...opciones.headers }
+      headers,
+      credentials: opciones.credentials || "same-origin"
     });
+  };
+  let token = await Sesion.tokenParaSolicitud();
+  try {
+    respuesta = await enviar(token);
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
     throw new Error("No fue posible comunicarse con el backend. Comprueba que la API esté iniciada.");
+  }
+
+  if (respuesta.status === 401 && token) {
+    token = await Sesion.renovar();
+    if (token) {
+      try {
+        respuesta = await enviar(token);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") throw error;
+        throw new Error("No fue posible comunicarse con el backend. Comprueba que la API esté iniciada.");
+      }
+    }
   }
 
   let datos: { error?: string };
@@ -92,10 +115,11 @@ export async function listarProductos(signal?: AbortSignal) {
 }
 
 export function crearOrden(orden: NuevaOrden) {
+  const userRun = Sesion.actual()?.run;
   return solicitar<ApiOrder>("/orders", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(orden)
+    body: JSON.stringify({ ...orden, ...(userRun ? { userRun } : {}) })
   });
 }
 

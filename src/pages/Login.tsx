@@ -1,7 +1,7 @@
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Sesion, Usuarios } from "../lib/store.ts";
+import { Sesion } from "../lib/store.ts";
 import { Validar } from "../lib/validaciones.ts";
-import { useTitulo } from "../hooks/useStore.ts";
+import { useStore, useTitulo } from "../hooks/useStore.ts";
 import { useFormulario } from "../hooks/useFormulario.ts";
 import { useAvisos } from "../context/AvisosContext.tsx";
 import Campo from "../components/Campo.tsx";
@@ -11,12 +11,14 @@ import TarjetaFormulario from "../components/TarjetaFormulario.tsx";
    Correo: requerido, máx. 100, solo @duoc.cl / @profesor.duoc.cl / @gmail.com
    Contraseña: requerida, entre 4 y 10 caracteres */
 export default function Login() {
+  useStore();
   useTitulo("Iniciar sesión | Pastelería Mil Sabores");
   const avisar = useAvisos();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const estadoSesion = Sesion.estado();
 
-  const { valores, setValores, errores, resumen, setResumen, campo, enviar } = useFormulario(
+  const { setValores, errores, resumen, setResumen, campo, enviar } = useFormulario(
     { correo: "", password: "" },
     {
       correo: v => Validar.requerido(v, "El correo") || Validar.maxLargo(v, 100, "El correo") || Validar.correo(v),
@@ -24,20 +26,24 @@ export default function Login() {
     }
   );
 
-  const ingresar = enviar((v, form) => {
-    const usuario = Usuarios.buscarPorCorreo(v.correo.trim());
-    if (!usuario || usuario.password !== v.password) {
-      setResumen("Correo o contraseña incorrectos. Revisa tus datos o regístrate.");
-      setValores({ ...valores, password: "" });
+  const ingresar = enviar(async (v, form) => {
+    try {
+      const usuario = await Sesion.iniciarSesion(v.correo.trim(), v.password);
+      avisar(`¡Bienvenido/a, ${usuario.nombre}!`);
+      const destino = usuario.tipo === "Cliente" ? params.get("volver") || "/" : "/admin";
+      setTimeout(() => navigate(destino), 700);
+    } catch (error) {
+      setResumen(error.message || "Correo o contraseña incorrectos. Revisa tus datos o regístrate.");
+      setValores(prev => ({ ...prev, password: "" }));
       form.querySelector("#password").focus();
-      return;
     }
-    Sesion.iniciar(usuario);
-    avisar(`¡Bienvenido/a, ${usuario.nombre}!`);
-    /* Administrador y vendedor van al panel; el cliente vuelve a la tienda */
-    const destino = usuario.tipo === "Cliente" ? params.get("volver") || "/" : "/admin";
-    setTimeout(() => navigate(destino), 700);
   });
+
+  if (estadoSesion === "loading") {
+    return <TarjetaFormulario titulo="Inicio de sesión" subtitulo="Pastelería Mil Sabores" ancho={460} idTitulo="titulo-login">
+      <p role="status">Verificando la sesión…</p>
+    </TarjetaFormulario>;
+  }
 
   return (
     <TarjetaFormulario titulo="Inicio de sesión" subtitulo="Pastelería Mil Sabores" ancho={460} idTitulo="titulo-login">

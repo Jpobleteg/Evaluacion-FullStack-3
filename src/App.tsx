@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { useAvisos } from "./context/AvisosContext.tsx";
 import { listarProductos } from "./lib/api.ts";
-import { db } from "./lib/store.ts";
+import { db, Sesion } from "./lib/store.ts";
 
 import LayoutTienda from "./components/LayoutTienda.tsx";
 import Inicio from "./pages/Inicio.tsx";
@@ -53,6 +53,10 @@ function SubirAlCambiar() {
 
 export default function App() {
   const avisar = useAvisos();
+
+  useEffect(() => {
+    void Sesion.restaurar();
+  }, []);
 
   useEffect(() => {
     const controlador = new AbortController();

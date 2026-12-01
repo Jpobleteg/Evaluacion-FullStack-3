@@ -26,6 +26,7 @@ app:
   cors-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:5174}
   security:
     demo-users-enabled: ${DEMO_USERS_ENABLED:false}
+    refresh-cookie-secure: ${REFRESH_COOKIE_SECURE:true}
     jwt:
       secret-base64: ${JWT_SECRET_BASE64:}
       issuer: ${JWT_ISSUER:mil-sabores-api}

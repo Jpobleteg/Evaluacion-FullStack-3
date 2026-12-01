@@ -46,7 +46,21 @@ describe("<Registro />", () => {
     expect(screen.getByText("Debes aceptar los términos y condiciones.")).toBeTruthy();
   });
 
-  test("registra un usuario válido e inicia sesión", () => {
+  test("registra un usuario válido e inicia sesión", async () => {
+    const fetch = spyOn(window, "fetch").and.resolveTo({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        accessToken: "access-token",
+        tokenType: "Bearer",
+        expiresIn: 900,
+        user: {
+          run: "123456785", firstName: "Juan", lastName: "Pérez", email: "juan@duoc.cl",
+          birthDate: null, role: "CLIENTE", region: "Región de Valparaíso", commune: "Viña del Mar",
+          address: "Calle 1", promoCode: "", freeCakeYear: null
+        }
+      })
+    } as Response);
     renderizar(<Registro />);
     escribir(/^RUN/, "123456785");
     escribir(/^Nombre/, "Juan");
@@ -60,7 +74,14 @@ describe("<Registro />", () => {
     escribir(/^Dirección/, "Calle 1");
     fireEvent.click(screen.getByLabelText(/Acepto los términos/));
     fireEvent.click(screen.getByRole("button", { name: "Registrar" }));
+    await screen.findByText("¡Cuenta creada con éxito! Bienvenido/a a Mil Sabores.");
     expect(Usuarios.buscarPorRun("123456785").tipo).toBe("Cliente");
+    expect(Usuarios.buscarPorRun("123456785").password).toBeUndefined();
     expect(Sesion.actual().correo).toBe("juan@duoc.cl");
+    const [url, options] = fetch.calls.mostRecent().args;
+    expect(url).toBe("/api/auth/register");
+    expect(options.credentials).toBe("include");
+    expect(JSON.parse(options.body).birthDate).toBeNull();
+    expect(JSON.parse(options.body).role).toBeUndefined();
   });
 });

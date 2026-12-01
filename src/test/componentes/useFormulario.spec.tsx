@@ -64,21 +64,43 @@ describe("<Login />", () => {
     expect(screen.getByText("Debes completar la contraseña.")).toBeTruthy();
   });
 
-  test("rechaza credenciales incorrectas y limpia la contraseña", () => {
+  test("rechaza credenciales incorrectas y limpia la contraseña", async () => {
+    spyOn(window, "fetch").and.resolveTo({
+      ok: false,
+      status: 401,
+      json: async () => ({ error: "Correo o contraseña incorrectos. Revisa tus datos o regístrate." })
+    } as Response);
     renderizar(<Login />);
     fireEvent.change(screen.getByLabelText("Correo"), { target: { value: "rosa@gmail.com" } });
     fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: "mala1" } });
     fireEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
-    expect(screen.getByText(/Correo o contraseña incorrectos/)).toBeTruthy();
+    await screen.findByText(/Correo o contraseña incorrectos/);
     expect(screen.getByLabelText("Contraseña").value).toBe("");
     expect(Sesion.actual()).toBeNull();
   });
 
   test("inicia sesión y redirige al panel si es administrador", async () => {
+    spyOn(window, "fetch").and.resolveTo({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        accessToken: "admin-access",
+        tokenType: "Bearer",
+        expiresIn: 900,
+        user: {
+          run: "76543216",
+          firstName: "Ana",
+          lastName: "Pérez",
+          email: "admin@duoc.cl",
+          role: "ADMINISTRADOR"
+        }
+      })
+    } as Response);
     renderizar(<Login />, { ruta: "/login" });
     fireEvent.change(screen.getByLabelText("Correo"), { target: { value: "admin@duoc.cl" } });
     fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: "admin123" } });
     fireEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
+    expect(await esperar(() => Sesion.actual()?.tipo === "Administrador")).toBeTrue();
     expect(Sesion.actual().tipo).toBe("Administrador");
     expect(await esperar(() => rutaActual() === "/admin")).toBeTrue();
   });

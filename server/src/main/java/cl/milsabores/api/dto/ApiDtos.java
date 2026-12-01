@@ -34,10 +34,17 @@ public final class ApiDtos {
         UserRole role, String region, String commune, String address, String promoCode, Integer freeCakeYear) {}
 
     public record LoginRequest(@NotBlank @Email String email, @NotBlank @Size(max=100) String password) {}
-    public record RefreshRequest(@NotBlank @Size(max=128) String refreshToken) {}
-    public record LogoutRequest(@NotBlank @Size(max=128) String refreshToken) {}
+    public record RegisterRequest(
+        @NotBlank @Size(max=12) String run, @NotBlank @Size(max=100) String firstName,
+        @NotBlank @Size(max=120) String lastName, @NotBlank @Email @Size(max=180) String email,
+        @NotBlank @Size(min=4, max=100) String password, LocalDate birthDate,
+        @NotBlank @Size(max=120) String region, @NotBlank @Size(max=100) String commune,
+        @NotBlank @Size(max=250) String address, @Size(max=30) String promoCode) {}
+    public record AuthenticatedUser(String run, String firstName, String lastName, String email,
+        LocalDate birthDate, UserRole role, String region, String commune, String address,
+        String promoCode, Integer freeCakeYear) {}
     public record AuthResponse(String accessToken, String tokenType, long expiresIn,
-        String refreshToken, long refreshExpiresIn) {}
+        AuthenticatedUser user) {}
 
     public record OrderLineRequest(@NotBlank String code, @NotNull @Min(1) @Max(10) Integer quantity,
         @Pattern(regexp="S|M|L") String size, @Size(max=50) String message) {}

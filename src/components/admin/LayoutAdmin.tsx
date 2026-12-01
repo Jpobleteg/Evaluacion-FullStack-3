@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Sesion } from "../../lib/store.ts";
 import { useStore } from "../../hooks/useStore.ts";
+import { useAvisos } from "../../context/AvisosContext.tsx";
 import { menuPara } from "./menuAdmin.ts";
 
 /* Estructura del panel: menú lateral + contenido.
@@ -10,6 +11,7 @@ import { menuPara } from "./menuAdmin.ts";
 export default function LayoutAdmin() {
   useStore();
   const s = Sesion.actual();
+  const avisar = useAvisos();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [abierto, setAbierto] = useState(false);
@@ -17,8 +19,13 @@ export default function LayoutAdmin() {
   useEffect(() => { setAbierto(false); }, [pathname]);
 
   const salir = () => {
-    Sesion.cerrar();
-    navigate("/login", { replace: true });
+    void Sesion.cerrar().then(
+      () => navigate("/login", { replace: true }),
+      error => {
+        avisar(`La sesión se cerró en este navegador, pero no se pudo confirmar en el servidor: ${error.message}`, "error");
+        navigate("/login", { replace: true });
+      }
+    );
   };
 
   if (!s) return null;

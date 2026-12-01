@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Carrito, Categorias, Sesion, formatoCLP } from "../lib/store.ts";
 import { useStore } from "../hooks/useStore.ts";
+import { useAvisos } from "../context/AvisosContext.tsx";
 
 /* Barra de navegación responsiva (navbar de Bootstrap).
    En pantallas pequeñas el menú se colapsa y se abre con el botón ☰;
@@ -109,7 +110,9 @@ function Buscador() {
 /* Botones de sesión: Iniciar sesión / Crear cuenta, o menú del usuario conectado */
 function ZonaSesion() {
   const navigate = useNavigate();
+  const avisar = useAvisos();
   const s = Sesion.actual();
+  const estado = Sesion.estado();
   const [abierto, setAbierto] = useState(false);
   const ref = useRef(null);
 
@@ -121,10 +124,19 @@ function ZonaSesion() {
 
   const salir = () => {
     setAbierto(false);
-    Sesion.cerrar();
-    navigate("/");
+    void Sesion.cerrar().then(
+      () => navigate("/"),
+      error => {
+        avisar(`La sesión se cerró en este navegador, pero no se pudo confirmar en el servidor: ${error.message}`, "error");
+        navigate("/");
+      }
+    );
   };
 
+  if (estado === "loading") return <span role="status">Verificando sesión…</span>;
+  if (estado === "error") {
+    return <button type="button" className="btn btn-link btn-sm text-white" onClick={() => { void Sesion.restaurar(); }}>No se pudo verificar la sesión. Reintentar</button>;
+  }
   if (!s) {
     return (
       <div className="d-flex gap-2" id="zona-sesion">

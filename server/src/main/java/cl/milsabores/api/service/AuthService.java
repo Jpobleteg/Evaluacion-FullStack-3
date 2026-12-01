@@ -1,15 +1,19 @@
 package cl.milsabores.api.service;
 
 import cl.milsabores.api.dto.ApiDtos.AuthResponse;
+import cl.milsabores.api.dto.ApiDtos.AuthenticatedUser;
 import cl.milsabores.api.dto.ApiDtos.LoginRequest;
+import cl.milsabores.api.dto.ApiDtos.RegisterRequest;
 import cl.milsabores.api.model.RefreshToken;
 import cl.milsabores.api.model.UserAccount;
+import cl.milsabores.api.model.UserRole;
 import cl.milsabores.api.repository.RefreshTokenRepository;
 import cl.milsabores.api.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
@@ -32,6 +36,7 @@ public class AuthService {
     private final UserRepository users;
     private final RefreshTokenRepository refreshTokens;
     private final JwtTokenService jwtTokens;
+    private final PasswordEncoder passwordEncoder;
     private final Clock clock;
     private final Duration refreshTokenTtl;
     private final SecureRandom secureRandom = new SecureRandom();
@@ -41,6 +46,7 @@ public class AuthService {
         UserRepository users,
         RefreshTokenRepository refreshTokens,
         JwtTokenService jwtTokens,
+        PasswordEncoder passwordEncoder,
         Clock clock,
         @Value("${app.security.jwt.refresh-ttl:P7D}") Duration refreshTokenTtl
     ) {
@@ -48,6 +54,7 @@ public class AuthService {
         this.users = users;
         this.refreshTokens = refreshTokens;
         this.jwtTokens = jwtTokens;
+        this.passwordEncoder = passwordEncoder;
         this.clock = clock;
         this.refreshTokenTtl = refreshTokenTtl;
         if (refreshTokenTtl.isZero() || refreshTokenTtl.isNegative()) {
@@ -56,8 +63,8 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthResponse login(LoginRequest request) {
-        String email = request.email().trim();
+    public IssuedSession login(LoginRequest request) {
+        String email = request.email().trim().toLowerCase();
         try {
             authenticationManager.authenticate(
                 UsernamePasswordAuthenticationToken.unauthenticated(email, request.password())
@@ -71,7 +78,30 @@ public class AuthService {
     }
 
     @Transactional
-    public Optional<AuthResponse> refresh(String rawRefreshToken) {
+    public IssuedSession register(RegisterRequest request) {
+        String run = request.run().trim().toUpperCase();
+        String email = request.email().trim().toLowerCase();
+        if (users.existsById(run) || users.findByEmailIgnoreCase(email).isPresent()) {
+            throw new AccountAlreadyExistsException();
+        }
+        UserAccount user = users.save(new UserAccount(
+            run,
+            request.firstName().trim(),
+            request.lastName().trim(),
+            email,
+            passwordEncoder.encode(request.password()),
+            request.birthDate(),
+            UserRole.CLIENTE,
+            request.region(),
+            request.commune(),
+            request.address().trim(),
+            request.promoCode()
+        ));
+        return createSession(user, UUID.randomUUID(), clock.instant());
+    }
+
+    @Transactional
+    public Optional<IssuedSession> refresh(String rawRefreshToken) {
         Instant now = clock.instant();
         Optional<RefreshToken> storedToken = refreshTokens.findByTokenHashForUpdate(hashToken(rawRefreshToken));
         if (storedToken.isEmpty()) {
@@ -108,7 +138,7 @@ public class AuthService {
             .ifPresent(token -> revokeActiveFamily(token.getFamilyId(), clock.instant()));
     }
 
-    private AuthResponse createSession(UserAccount user, UUID familyId, Instant now) {
+    private IssuedSession createSession(UserAccount user, UUID familyId, Instant now) {
         String rawRefreshToken = newRefreshToken();
         refreshTokens.save(new RefreshToken(
             hashToken(rawRefreshToken),
@@ -120,15 +150,27 @@ public class AuthService {
         return createResponse(user, rawRefreshToken);
     }
 
-    private AuthResponse createResponse(UserAccount user, String rawRefreshToken) {
+    private IssuedSession createResponse(UserAccount user, String rawRefreshToken) {
         JwtTokenService.IssuedAccessToken accessToken = jwtTokens.issue(user);
-        return new AuthResponse(
+        AuthenticatedUser authenticatedUser = new AuthenticatedUser(
+            user.getRun(),
+            user.getFirstName(),
+            user.getLastName(),
+            user.getEmail(),
+            user.getBirthDate(),
+            user.getRole(),
+            user.getRegion(),
+            user.getCommune(),
+            user.getAddress(),
+            user.getPromoCode(),
+            user.getFreeCakeYear()
+        );
+        return new IssuedSession(new AuthResponse(
             accessToken.value(),
             "Bearer",
             Duration.between(clock.instant(), accessToken.expiresAt()).getSeconds(),
-            rawRefreshToken,
-            refreshTokenTtl.getSeconds()
-        );
+            authenticatedUser
+        ), rawRefreshToken);
     }
 
     private void revokeActiveFamily(UUID familyId, Instant now) {
@@ -157,4 +199,12 @@ public class AuthService {
             super("Credenciales inválidas.");
         }
     }
+
+    public static final class AccountAlreadyExistsException extends RuntimeException {
+        public AccountAlreadyExistsException() {
+            super("El RUN o correo ya está registrado.");
+        }
+    }
+
+    public record IssuedSession(AuthResponse response, String refreshToken) {}
 }

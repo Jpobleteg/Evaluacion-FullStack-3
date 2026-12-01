@@ -5,7 +5,8 @@
    ========================================================= */
 import { TAMANOS } from "./data.ts";
 import { calcularEdad } from "./validaciones.ts";
-import { db, LS, leer, guardar, notificar } from "./db.ts";
+import { db, LS, leer, guardar } from "./db.ts";
+import { SesionAuth } from "./session.ts";
 
 export { LS, leer, guardar, suscribir, obtenerVersion, db, reiniciarDatos } from "./db.ts";
 
@@ -105,18 +106,24 @@ export const Usuarios = {
 
 /* ---------------- Sesión ---------------- */
 export const Sesion = {
-  actual: () => leer(LS.SESION, null),
+  actual: () => SesionAuth.actual(),
+  estado: () => SesionAuth.estado(),
+  restaurar: () => SesionAuth.restaurar(),
+  iniciarSesion: (correo, password) => SesionAuth.iniciarSesion(correo, password),
+  registrar: datos => SesionAuth.registrar(datos),
+  tokenParaSolicitud: () => SesionAuth.tokenParaSolicitud(),
+  renovar: () => SesionAuth.renovar(),
+  reiniciarParaPruebas: () => SesionAuth.reiniciarParaPruebas(),
   usuario() {
     const s = Sesion.actual();
-    return s ? Usuarios.buscarPorCorreo(s.correo) : null;
+    if (!s) return null;
+    const usuarioGuardado = Usuarios.buscarPorCorreo(s.correo);
+    return usuarioGuardado ? { ...usuarioGuardado, ...s } : s;
   },
   iniciar(usuario) {
-    guardar(LS.SESION, { correo: usuario.correo, nombre: usuario.nombre, tipo: usuario.tipo });
+    SesionAuth.establecerLocal(usuario);
   },
-  cerrar() {
-    localStorage.removeItem(LS.SESION);
-    notificar();
-  }
+  cerrar: () => SesionAuth.cerrar()
 };
 
 /* ---------------- Descuentos (reglas de negocio del caso) ----------------

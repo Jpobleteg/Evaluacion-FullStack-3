@@ -2,8 +2,7 @@ package cl.milsabores.api;
 
 import cl.milsabores.api.dto.ApiDtos.AuthResponse;
 import cl.milsabores.api.dto.ApiDtos.LoginRequest;
-import cl.milsabores.api.dto.ApiDtos.LogoutRequest;
-import cl.milsabores.api.dto.ApiDtos.RefreshRequest;
+import jakarta.servlet.http.Cookie;
 import cl.milsabores.api.repository.RefreshTokenRepository;
 import cl.milsabores.api.repository.UserRepository;
 import cl.milsabores.api.service.JwtTokenService;
@@ -83,16 +82,47 @@ class RestApiIntegrationTest {
             .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/users")).andExpect(status().isUnauthorized());
 
-        String customerToken = login("rosa@gmail.com", "rosa1234").accessToken();
+        String customerToken = login("rosa@gmail.com", "rosa1234").auth().accessToken();
         mvc.perform(get("/api/users").with(bearer(customerToken))).andExpect(status().isForbidden());
 
-        String adminToken = login("admin@duoc.cl", "admin123").accessToken();
+        String adminToken = login("admin@duoc.cl", "admin123").auth().accessToken();
         mvc.perform(get("/api/users").with(bearer(adminToken))).andExpect(status().isOk());
     }
 
     @Test
+    void registrationAlwaysCreatesAClientAndStartsAnHttpOnlyRefreshSession() throws Exception {
+        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"run":"123456785","firstName":"Juan","lastName":"Perez","email":"juan@example.com",
+                     "password":"clave123","birthDate":"1995-04-12","region":"Metropolitana",
+                     "commune":"Santiago","address":"Calle 1","promoCode":""}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.user.role").value("CLIENTE"))
+            .andExpect(jsonPath("$.refreshToken").doesNotExist())
+            .andExpect(jsonPath("$.user.passwordHash").doesNotExist())
+            .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.allOf(
+                org.hamcrest.Matchers.containsString("HttpOnly"),
+                org.hamcrest.Matchers.containsString("SameSite=Strict"),
+                org.hamcrest.Matchers.containsString("Path=/api/auth")
+            )));
+    }
+
+    @Test
+    void registrationAllowsAnOptionalBirthDate() throws Exception {
+        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"run":"123456786","firstName":"Ana","lastName":"Prueba","email":"ana@example.com",
+                     "password":"clave123","region":"Metropolitana","commune":"Santiago",
+                     "address":"Calle 2","promoCode":""}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.user.birthDate").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
     void rejectsTamperedJwt() throws Exception {
-        String token = login("admin@duoc.cl", "admin123").accessToken();
+        String token = login("admin@duoc.cl", "admin123").auth().accessToken();
         String tamperedToken = token.substring(0, token.lastIndexOf('.') + 1) + "invalid-signature";
         mvc.perform(get("/api/users").with(bearer(tamperedToken))).andExpect(status().isUnauthorized());
     }
@@ -123,45 +153,37 @@ class RestApiIntegrationTest {
 
     @Test
     void rotatesRefreshTokensAndRevokesReusedTokenFamily() throws Exception {
-        AuthResponse initial = login("admin@duoc.cl", "admin123");
-        AuthResponse rotated = refresh(initial.refreshToken());
+        TestSession initial = login("admin@duoc.cl", "admin123");
+        TestSession rotated = refresh(initial.refreshToken());
 
         assertNotEquals(initial.refreshToken(), rotated.refreshToken());
-        mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(
-                    new RefreshRequest(initial.refreshToken()))))
+        mvc.perform(post("/api/auth/refresh").cookie(new Cookie("refresh_token", initial.refreshToken())))
             .andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/users").with(bearer(rotated.accessToken())))
+        mvc.perform(get("/api/users").with(bearer(rotated.auth().accessToken())))
             .andExpect(status().isOk());
 
-        mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(
-                    new RefreshRequest(rotated.refreshToken()))))
+        mvc.perform(post("/api/auth/refresh").cookie(new Cookie("refresh_token", rotated.refreshToken())))
             .andExpect(status().isUnauthorized());
     }
 
     @Test
     void logoutRevokesRefreshToken() throws Exception {
-        AuthResponse session = login("admin@duoc.cl", "admin123");
+        TestSession session = login("admin@duoc.cl", "admin123");
         String refreshTokenHash = HexFormat.of().formatHex(
             MessageDigest.getInstance("SHA-256").digest(session.refreshToken().getBytes(StandardCharsets.UTF_8))
         );
         assertTrue(refreshTokens.findById(refreshTokenHash).isPresent());
         assertFalse(refreshTokens.findById(session.refreshToken()).isPresent());
 
-        mvc.perform(post("/api/auth/logout").contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(
-                    new LogoutRequest(session.refreshToken()))))
+        mvc.perform(post("/api/auth/logout").cookie(new Cookie("refresh_token", session.refreshToken())))
             .andExpect(status().isNoContent());
-        mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(
-                    new RefreshRequest(session.refreshToken()))))
+        mvc.perform(post("/api/auth/refresh").cookie(new Cookie("refresh_token", session.refreshToken())))
             .andExpect(status().isUnauthorized());
     }
 
     @Test
     void categoriesCanBeCreatedReadUpdatedAndDeleted() throws Exception {
-        var admin=bearer(login("admin@duoc.cl","admin123").accessToken());
+        var admin=bearer(login("admin@duoc.cl","admin123").auth().accessToken());
         mvc.perform(post("/api/categories").with(admin).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Categoría de prueba\",\"description\":\"Creada en integración\"}"))
             .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value("categoria-de-prueba"));
@@ -175,7 +197,7 @@ class RestApiIntegrationTest {
 
     @Test
     void productsCanBeCreatedReadUpdatedAndDeleted() throws Exception {
-        var admin=bearer(login("admin@duoc.cl","admin123").accessToken());
+        var admin=bearer(login("admin@duoc.cl","admin123").auth().accessToken());
         String initial="{\"code\":\"QA900\",\"categoryId\":\"tortas-cuadradas\",\"name\":\"Producto de prueba\",\"description\":\"Inicial\",\"price\":12000,\"offerPrice\":null,\"stock\":5,\"criticalStock\":1,\"customizable\":false,\"image\":\"\"}";
         mvc.perform(post("/api/products").with(admin).contentType(MediaType.APPLICATION_JSON).content(initial))
             .andExpect(status().isCreated()).andExpect(jsonPath("$.code").value("QA900"));
@@ -189,7 +211,7 @@ class RestApiIntegrationTest {
 
     @Test
     void usersCanBeCreatedReadUpdatedAndDeletedWithoutReturningPassword() throws Exception {
-        var admin=bearer(login("admin@duoc.cl","admin123").accessToken());
+        var admin=bearer(login("admin@duoc.cl","admin123").auth().accessToken());
         String initial="{\"run\":\"88000001\",\"firstName\":\"Test\",\"lastName\":\"User\",\"email\":\"test.user@example.com\",\"password\":\"clave123\",\"birthDate\":\"1995-04-12\",\"role\":\"CLIENTE\",\"region\":\"Metropolitana\",\"commune\":\"Santiago\",\"address\":\"Calle 1\",\"promoCode\":\"\"}";
         mvc.perform(post("/api/users").with(admin).contentType(MediaType.APPLICATION_JSON).content(initial))
             .andExpect(status().isCreated()).andExpect(jsonPath("$.run").value("88000001")).andExpect(jsonPath("$.passwordHash").doesNotExist());
@@ -203,7 +225,7 @@ class RestApiIntegrationTest {
 
     @Test
     void orderCrudKeepsStockConsistent() throws Exception {
-        var admin=bearer(login("admin@duoc.cl","admin123").accessToken());
+        var admin=bearer(login("admin@duoc.cl","admin123").auth().accessToken());
         mvc.perform(get("/api/products/TC001")).andExpect(status().isOk()).andExpect(jsonPath("$.stock").value(10));
         LocalDate delivery=LocalDate.now().plusDays(2);
         while(delivery.getDayOfWeek().getValue()==7)delivery=delivery.plusDays(1);
@@ -220,27 +242,35 @@ class RestApiIntegrationTest {
         mvc.perform(get("/api/products/TC001")).andExpect(status().isOk()).andExpect(jsonPath("$.stock").value(10));
     }
 
-    private AuthResponse login(String email, String password) throws Exception {
-        String response = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+    private TestSession login(String email, String password) throws Exception {
+        var result = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new LoginRequest(email, password))))
             .andExpect(status().isOk())
-                .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(jsonPath("$.refreshToken").doesNotExist())
+            .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.allOf(
+                org.hamcrest.Matchers.containsString("HttpOnly"),
+                org.hamcrest.Matchers.containsString("SameSite=Strict"),
+                org.hamcrest.Matchers.containsString("Path=/api/auth")
+            )))
             .andReturn()
-            .getResponse()
-            .getContentAsString();
-        return objectMapper.readValue(response, AuthResponse.class);
+            .getResponse();
+        return new TestSession(
+            objectMapper.readValue(result.getContentAsString(), AuthResponse.class),
+            result.getCookie("refresh_token").getValue()
+        );
     }
 
-    private AuthResponse refresh(String refreshToken) throws Exception {
-        String response = mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(
-                    new RefreshRequest(refreshToken))))
+    private TestSession refresh(String refreshToken) throws Exception {
+        var result = mvc.perform(post("/api/auth/refresh").cookie(new Cookie("refresh_token", refreshToken)))
             .andExpect(status().isOk())
-                .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", "no-store"))
             .andReturn()
-            .getResponse()
-            .getContentAsString();
-        return objectMapper.readValue(response, AuthResponse.class);
+            .getResponse();
+        return new TestSession(
+            objectMapper.readValue(result.getContentAsString(), AuthResponse.class),
+            result.getCookie("refresh_token").getValue()
+        );
     }
 
     private RequestPostProcessor bearer(String token) {
@@ -249,4 +279,6 @@ class RestApiIntegrationTest {
             return request;
         };
     }
+
+    private record TestSession(AuthResponse auth, String refreshToken) {}
 }

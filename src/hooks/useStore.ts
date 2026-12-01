@@ -1,8 +1,7 @@
 import { useSyncExternalStore, useEffect } from "react";
 import { suscribir, obtenerVersion } from "../lib/store.ts";
 
-/* Vuelve a dibujar el componente cada vez que cambia algo en localStorage
-   (productos, usuarios, sesión, carrito u órdenes). */
+/* Re-render after data-store changes or in-memory authentication updates. */
 export function useStore() {
   return useSyncExternalStore(suscribir, obtenerVersion);
 }

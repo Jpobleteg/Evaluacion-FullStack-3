@@ -13,17 +13,31 @@ export default function RequiereRol({ roles, children }) {
   const avisar = useAvisos();
   const avisado = useRef(false);
   const s = Sesion.actual();
+  const estado = Sesion.estado();
   const permitido = Boolean(s && roles.includes(s.tipo));
   /* Si tenía permiso al entrar y luego cerró sesión, se redirige sin aviso */
   const permitidoAlEntrar = useRef(permitido);
 
   useEffect(() => {
+    if (permitido) permitidoAlEntrar.current = true;
+    if (estado !== "ready") return;
     if (!permitido && !permitidoAlEntrar.current && !avisado.current) {
       avisado.current = true;
       avisar(s ? "No tienes permisos para ver esta sección." : "Debes iniciar sesión para entrar al panel.", "error");
     }
-  }, [permitido, s, avisar]);
+  }, [estado, permitido, s, avisar]);
 
+  if (estado === "loading") {
+    return <p className="p-4" role="status">Verificando la sesión…</p>;
+  }
+  if (estado === "error") {
+    return (
+      <div className="alert alert-danger m-4" role="alert">
+        No se pudo verificar tu sesión.
+        <button type="button" className="btn btn-link" onClick={() => { void Sesion.restaurar(); }}>Reintentar</button>
+      </div>
+    );
+  }
   if (!permitido) {
     return <Navigate to={s && s.tipo === "Vendedor" ? "/admin" : "/login"} replace />;
   }

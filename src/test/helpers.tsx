@@ -60,6 +60,7 @@ export function renderizarAdmin(ui, { ruta = "/admin", path = "/admin", esAdmin 
 /* Deja los datos de ejemplo limpios antes de cada prueba */
 export function datosLimpios() {
   sessionStorage.clear();
+  Sesion.reiniciarParaPruebas();
   reiniciarDatos();
 }
 

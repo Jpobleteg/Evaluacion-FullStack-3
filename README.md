@@ -8,8 +8,8 @@ Se mantiene el diseño, los datos, las validaciones y las reglas de negocio del 
 - [Node.js](https://nodejs.org/) 
 - Visual Studio Code
 - Docker Desktop con Docker Compose
-- Java 21 (para ejecutar el backend fuera de Docker)
-- Maven 3.6.3 o posterior (solo para ejecutar el backend fuera de Docker)
+- Java 25 LTS (para ejecutar el backend fuera de Docker)
+- Maven 3.9 o posterior (solo para ejecutar el backend fuera de Docker)
 
 ## Cómo ejecutarlo en VS Code
 

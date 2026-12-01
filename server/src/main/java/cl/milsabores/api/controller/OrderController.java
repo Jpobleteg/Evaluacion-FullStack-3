@@ -2,7 +2,6 @@ package cl.milsabores.api.controller;
 import cl.milsabores.api.dto.ApiDtos.OrderRequest;
 import cl.milsabores.api.dto.ApiDtos.OrderResponse;
 import cl.milsabores.api.dto.ApiDtos.OrderStatusRequest;
-import cl.milsabores.api.model.UserRole;
 import cl.milsabores.api.repository.UserRepository;
 import cl.milsabores.api.service.OrderService;
 import io.swagger.v3.oas.annotations.Operation;

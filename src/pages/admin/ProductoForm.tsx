@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Categorias, Productos } from "../../lib/store.ts";
 import { Validar } from "../../lib/validaciones.ts";
-import { useTitulo } from "../../hooks/useStore.ts";
+import { useStore, useTitulo } from "../../hooks/useStore.ts";
 import { useFormulario } from "../../hooks/useFormulario.ts";
 import { useAvisos } from "../../context/AvisosContext.tsx";
 import Campo from "../../components/Campo.tsx";
@@ -11,6 +11,7 @@ import { actualizarProducto, crearProducto } from "../../lib/api.ts";
 
 /* Nuevo producto / Editar producto */
 export default function ProductoForm() {
+  useStore();
   const { codigo } = useParams();
   const editando = codigo ? Productos.buscar(codigo) : null;
   useTitulo(`${editando ? "Editar" : "Nuevo"} producto | Administrador Mil Sabores`);

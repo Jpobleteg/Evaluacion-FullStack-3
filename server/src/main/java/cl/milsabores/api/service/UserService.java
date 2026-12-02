@@ -1,6 +1,7 @@
 package cl.milsabores.api.service;
 import cl.milsabores.api.dto.ApiDtos.UserRequest;
 import cl.milsabores.api.dto.ApiDtos.UserResponse;
+import cl.milsabores.api.dto.ApiDtos.ProfileUpdateRequest;
 import cl.milsabores.api.model.UserAccount;
 import cl.milsabores.api.repository.UserRepository;
 import org.springframework.http.HttpStatus;
@@ -27,6 +28,18 @@ public class UserService {
         users.findByEmailIgnoreCase(r.email()).filter(other->!other.getRun().equals(run)).ifPresent(other->{throw new ResponseStatusException(HttpStatus.CONFLICT,"El correo ya está registrado.");});
         u.update(r.firstName().trim(),r.lastName().trim(),r.email().trim().toLowerCase(),r.password()==null||r.password().isBlank()?null:encoder.encode(r.password()),r.birthDate(),r.role(),r.region(),r.commune(),r.address(),r.promoCode());
         return toResponse(u);
+    }
+    @Transactional public UserResponse updateProfile(String email,ProfileUpdateRequest r){
+        UserAccount user=users.findByEmailIgnoreCase(email).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"El usuario no existe."));
+        String passwordHash=null;
+        if(r.newPassword()!=null&&!r.newPassword().isBlank()){
+            if(r.currentPassword()==null||!encoder.matches(r.currentPassword(),user.getPasswordHash()))
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"La contraseña actual no es correcta.");
+            passwordHash=encoder.encode(r.newPassword());
+        }
+        user.update(r.firstName().trim(),r.lastName().trim(),user.getEmail(),passwordHash,r.birthDate(),user.getRole(),
+            r.region().trim(),r.commune().trim(),r.address().trim(),r.promoCode()==null?user.getPromoCode():r.promoCode());
+        return toResponse(user);
     }
     @Transactional public void delete(String run){users.delete(find(run));}
     private UserAccount find(String run){return users.findById(run).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"El usuario no existe."));}

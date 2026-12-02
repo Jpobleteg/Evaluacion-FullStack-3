@@ -6,6 +6,7 @@ import { useAvisos } from "../../context/AvisosContext.tsx";
 import CabeceraAdmin from "../../components/admin/CabeceraAdmin.tsx";
 import Estado from "../../components/admin/Estado.tsx";
 import Paginacion, { paginar } from "../../components/admin/Paginacion.tsx";
+import { actualizarEstadoOrden, eliminarOrden } from "../../lib/api.ts";
 
 /* Órdenes / boletas: listado con búsqueda, filtro por estado y cambio de estado */
 export default function AdminOrdenes() {
@@ -22,9 +23,23 @@ export default function AdminOrdenes() {
     (!t || `${o.numero} ${o.cliente} ${o.correo}`.toLowerCase().includes(t)) && (!estado || o.estado === estado)).reverse();
   const pag = paginar(lista, pagina, 10);
 
-  const cambiarEstado = (numero, nuevo) => {
-    const o = Ordenes.cambiarEstado(numero, nuevo);
-    if (o) avisar(`Orden ${o.numero}: ${o.estado}. Se notificará al cliente.`);
+  const cambiarEstado = async (numero, nuevo) => {
+    try {
+      await actualizarEstadoOrden(numero, nuevo);
+      avisar(`Orden ${numero}: ${nuevo}.`);
+    } catch (error) {
+      avisar(error.message || "No se pudo actualizar la orden.", "error");
+    }
+  };
+
+  const eliminar = async numero => {
+    if (!window.confirm(`¿Eliminar la orden ${numero}?`)) return;
+    try {
+      await eliminarOrden(numero);
+      avisar("Orden eliminada y stock restituido.");
+    } catch (error) {
+      avisar(error.message || "No se pudo eliminar la orden.", "error");
+    }
   };
 
   return (
@@ -66,7 +81,7 @@ export default function AdminOrdenes() {
                       </>
                     ) : <Estado estado={o.estado} />}
                   </td>
-                  <td><Link className="btn btn-outline-primary btn-sm text-nowrap" to={`/admin/ordenes/${o.numero}`}>Mostrar boleta</Link></td>
+                  <td><div className="d-flex gap-1"><Link className="btn btn-outline-primary btn-sm text-nowrap" to={`/admin/ordenes/${o.numero}`}>Mostrar boleta</Link>{esAdmin && <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => eliminar(o.numero)}>Eliminar</button>}</div></td>
                 </tr>
               )) : <tr><td colSpan="7" className="text-center py-4">No hay órdenes todavía.</td></tr>}
             </tbody>

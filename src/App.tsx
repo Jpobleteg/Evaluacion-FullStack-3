@@ -41,6 +41,7 @@ import UsuarioDetalle from "./pages/admin/UsuarioDetalle.tsx";
 import HistorialCompras from "./pages/admin/HistorialCompras.tsx";
 import Reportes from "./pages/admin/Reportes.tsx";
 import PerfilAdmin from "./pages/admin/PerfilAdmin.tsx";
+import AdminMensajes from "./pages/admin/AdminMensajes.tsx";
 
 const soloAdmin = elemento => <RequiereRol roles={ADMIN}>{elemento}</RequiereRol>;
 
@@ -110,6 +111,7 @@ export default function App() {
           <Route path="usuarios/:run" element={soloAdmin(<UsuarioDetalle />)} />
           <Route path="usuarios/:run/editar" element={soloAdmin(<UsuarioForm />)} />
           <Route path="usuarios/:run/compras" element={soloAdmin(<HistorialCompras />)} />
+          <Route path="mensajes" element={soloAdmin(<AdminMensajes />)} />
           <Route path="reportes" element={soloAdmin(<Reportes />)} />
           <Route path="perfil" element={<PerfilAdmin />} />
         </Route>

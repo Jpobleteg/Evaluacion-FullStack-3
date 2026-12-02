@@ -63,6 +63,16 @@ class RestApiIntegrationTest {
     }
 
     @Test
+    void reportsReadAggregatesFromDatabase() throws Exception {
+        mvc.perform(get("/api/reports/summary")).andExpect(status().isUnauthorized());
+        var admin=bearer(login("admin@duoc.cl","admin123").auth().accessToken());
+        mvc.perform(get("/api/reports/summary").with(admin)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.ventasTotales").isNumber())
+            .andExpect(jsonPath("$.ordenesTotales").isNumber())
+            .andExpect(jsonPath("$.productosCriticos").isNumber());
+    }
+
+    @Test
     void swaggerPublishesCrudRoutes() throws Exception {
         mvc.perform(get("/v3/api-docs"))
             .andExpect(status().isOk())
@@ -221,6 +231,39 @@ class RestApiIntegrationTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.firstName").value("Actualizado"));
         mvc.perform(delete("/api/users/88000001").with(admin)).andExpect(status().isNoContent());
         mvc.perform(get("/api/users/88000001").with(admin)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void userCanUpdateOwnProfileWithoutChangingRole() throws Exception {
+        String token=login("rosa@gmail.com","rosa1234").auth().accessToken();
+        mvc.perform(put("/api/users/me").with(bearer(token)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"firstName\":\"Rosa Actualizada\",\"lastName\":\"Pérez Rojas\",\"birthDate\":\"1965-03-21\",\"region\":\"Región del Biobío\",\"commune\":\"Concepción\",\"address\":\"Calle Nueva 10\",\"promoCode\":\"FELICES50\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.firstName").value("Rosa Actualizada"))
+            .andExpect(jsonPath("$.role").value("CLIENTE"));
+        assertEquals("Calle Nueva 10",users.findByEmailIgnoreCase("rosa@gmail.com").orElseThrow().getAddress());
+    }
+
+    @Test
+    void contactMessagesPersistInDatabaseAndRequireAdminToList() throws Exception {
+        mvc.perform(get("/api/messages")).andExpect(status().isUnauthorized());
+        String customerToken=login("rosa@gmail.com","rosa1234").auth().accessToken();
+        mvc.perform(get("/api/messages").with(bearer(customerToken))).andExpect(status().isForbidden());
+        var admin=bearer(login("admin@duoc.cl","admin123").auth().accessToken());
+        String created=mvc.perform(post("/api/messages").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Contacto Web\",\"email\":\"\",\"subject\":\"Consulta\",\"message\":\"Mensaje guardado en PostgreSQL\"}"))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.id").isNumber())
+            .andReturn().getResponse().getContentAsString();
+        long id=objectMapper.readTree(created).get("id").longValue();
+        String listing=mvc.perform(get("/api/messages").with(admin)).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        boolean listed=false;
+        for(var message:objectMapper.readTree(listing))if(message.get("id").longValue()==id&&message.get("message").asText().equals("Mensaje guardado en PostgreSQL"))listed=true;
+        assertTrue(listed);
+        mvc.perform(put("/api/messages/"+id).with(admin).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Contacto Editado\",\"email\":\"\",\"subject\":\"Seguimiento\",\"message\":\"Mensaje actualizado\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Contacto Editado"));
+        mvc.perform(delete("/api/messages/"+id).with(admin)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/messages/"+id).with(admin)).andExpect(status().isNotFound());
     }
 
     @Test

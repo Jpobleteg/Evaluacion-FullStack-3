@@ -6,6 +6,7 @@ import { useStore, useTitulo } from "../../hooks/useStore.ts";
 import { useAvisos } from "../../context/AvisosContext.tsx";
 import CabeceraAdmin from "../../components/admin/CabeceraAdmin.tsx";
 import Paginacion, { paginar } from "../../components/admin/Paginacion.tsx";
+import { eliminarUsuario } from "../../lib/api.ts";
 
 export default function AdminUsuarios() {
   useStore();
@@ -21,10 +22,14 @@ export default function AdminUsuarios() {
     (!t || `${u.run} ${u.nombre} ${u.apellidos} ${u.correo}`.toLowerCase().includes(t)) && (!tipo || u.tipo === tipo));
   const pag = paginar(lista, pagina, 8);
 
-  const eliminar = run => {
+  const eliminar = async run => {
     if (window.confirm(`¿Eliminar al usuario con RUN ${run}?`)) {
-      Usuarios.eliminar(run);
-      avisar("Usuario eliminado.");
+      try {
+        await eliminarUsuario(run);
+        avisar("Usuario eliminado.");
+      } catch (error) {
+        avisar(error.message || "No se pudo eliminar el usuario.", "error");
+      }
     }
   };
 

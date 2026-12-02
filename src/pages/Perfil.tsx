@@ -1,9 +1,11 @@
+import { useEffect } from "react";
 import { Navigate } from "react-router-dom";
-import { Ordenes, Sesion, Usuarios, formatoCLP } from "../lib/store.ts";
+import { Ordenes, Sesion, formatoCLP } from "../lib/store.ts";
 import { useStore, useTitulo } from "../hooks/useStore.ts";
 import { useAvisos } from "../context/AvisosContext.tsx";
 import FormularioUsuario from "../components/FormularioUsuario.tsx";
 import TarjetaFormulario from "../components/TarjetaFormulario.tsx";
+import { actualizarPerfil, sincronizarOrdenes } from "../lib/api.ts";
 
 export default function Perfil() {
   useStore();
@@ -11,6 +13,12 @@ export default function Perfil() {
   const avisar = useAvisos();
   const usuario = Sesion.usuario();
   const estadoSesion = Sesion.estado();
+
+  useEffect(() => {
+    if (estadoSesion === "ready" && usuario) {
+      void sincronizarOrdenes().catch(error => avisar(`No se pudo cargar tu historial de compras: ${error.message}`, "error"));
+    }
+  }, [estadoSesion, usuario?.run, avisar]);
 
   if (estadoSesion === "loading") return <p className="p-4" role="status">Verificando la sesión…</p>;
   if (estadoSesion === "error") {
@@ -25,10 +33,14 @@ export default function Perfil() {
 
   const compras = Ordenes.delCliente(usuario.correo).reverse();
 
-  const guardar = datos => {
-    Usuarios.guardar({ ...usuario, ...datos, run: usuario.run, correo: usuario.correo }, usuario.run);
-    Sesion.iniciar({ ...usuario, ...datos });
-    avisar("Perfil actualizado.");
+  const guardar = async datos => {
+    try {
+      const actualizado = await actualizarPerfil(datos);
+      Sesion.iniciar({ ...usuario, ...datos, ...actualizado, telefono: usuario.telefono, preferencias: datos.preferencias || usuario.preferencias });
+      avisar("Perfil actualizado.");
+    } catch (error) {
+      avisar(error.message || "No se pudo actualizar el perfil.", "error");
+    }
   };
 
   return (

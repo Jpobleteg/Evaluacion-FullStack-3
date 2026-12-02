@@ -1,6 +1,8 @@
+import { useEffect, useState } from "react";
 import { Categorias, Ordenes, Productos, Reportes as R, formatoCLP } from "../../lib/store.ts";
 import { useStore, useTitulo } from "../../hooks/useStore.ts";
 import CabeceraAdmin from "../../components/admin/CabeceraAdmin.tsx";
+import { obtenerResumenApi } from "../../lib/api.ts";
 
 /* Barra horizontal simple con el componente progress de Bootstrap */
 function Barra({ etiqueta, valor, maximo, texto, color = "bg-primary" }) {
@@ -19,18 +21,25 @@ function Barra({ etiqueta, valor, maximo, texto, color = "bg-primary" }) {
 export default function Reportes() {
   useStore();
   useTitulo("Reportes | Administrador Mil Sabores");
+  const [resumenApi, setResumenApi] = useState(null);
+  const [errorApi, setErrorApi] = useState("");
+  useEffect(() => {
+    obtenerResumenApi().then(setResumenApi).catch(error => setErrorApi(error.message));
+  }, []);
   const porCategoria = R.ventasPorCategoria();
   const masVendidos = R.masVendidos();
   const porEstado = R.ordenesPorEstado();
   const ordenes = Ordenes.todas();
-  const ticket = ordenes.length ? R.ventasTotales() / ordenes.length : 0;
+  const ventasTotales = resumenApi?.ventasTotales ?? R.ventasTotales();
+  const cantidadOrdenes = resumenApi?.ordenesTotales ?? ordenes.length;
+  const ticket = cantidadOrdenes ? ventasTotales / cantidadOrdenes : 0;
   const stockPorCategoria = Categorias.todas().map(c => ({
     nombre: c.nombre, unidades: Productos.porCategoria(c.nombre).reduce((s, p) => s + Number(p.stock || 0), 0)
   }));
 
   const kpis = [
-    ["Ventas totales", formatoCLP(R.ventasTotales())],
-    ["Órdenes", ordenes.length],
+    ["Ventas totales", formatoCLP(ventasTotales)],
+    ["Órdenes", cantidadOrdenes],
     ["Ticket promedio", formatoCLP(ticket)],
     ["Inventario valorizado", formatoCLP(R.inventarioValorizado())]
   ];
@@ -40,6 +49,7 @@ export default function Reportes() {
       <CabeceraAdmin titulo="Reportes" subtitulo="Generado con los datos actuales del sistema">
         <button type="button" className="btn btn-outline-primary no-imprimir" onClick={() => window.print()}>Imprimir reporte</button>
       </CabeceraAdmin>
+      {errorApi && <div className="alert alert-warning" role="status">No se pudo actualizar el resumen desde el servidor: {errorApi}</div>}
       <div className="row g-3 mb-3">
         {kpis.map(([t, v]) => (
           <div className="col-6 col-xl-3" key={t}>

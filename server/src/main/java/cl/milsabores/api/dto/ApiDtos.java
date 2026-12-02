@@ -27,11 +27,15 @@ public final class ApiDtos {
     public record UserRequest(
         @NotBlank @Size(max=12) String run, @NotBlank @Size(max=100) String firstName,
         @NotBlank @Size(max=120) String lastName, @NotBlank @Email @Size(max=180) String email,
-        @Size(min=4, max=100) String password, @NotNull LocalDate birthDate, @NotNull UserRole role,
+        @Size(min=4, max=100) String password, LocalDate birthDate, @NotNull UserRole role,
         @NotBlank @Size(max=120) String region, @NotBlank @Size(max=100) String commune,
         @NotBlank @Size(max=250) String address, @Size(max=30) String promoCode) {}
     public record UserResponse(String run, String firstName, String lastName, String email, LocalDate birthDate,
         UserRole role, String region, String commune, String address, String promoCode, Integer freeCakeYear) {}
+    public record ProfileUpdateRequest(@NotBlank @Size(max=100) String firstName,
+        @NotBlank @Size(max=120) String lastName, LocalDate birthDate, @NotBlank @Size(max=120) String region,
+        @NotBlank @Size(max=100) String commune, @NotBlank @Size(max=250) String address,
+        @Size(max=30) String promoCode, String currentPassword, @Size(min=4, max=100) String newPassword) {}
 
     public record LoginRequest(@NotBlank @Email String email, @NotBlank @Size(max=100) String password) {}
     public record RegisterRequest(

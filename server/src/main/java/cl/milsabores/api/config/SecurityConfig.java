@@ -53,6 +53,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET,"/api/orders/**").hasAnyRole("ADMINISTRADOR","VENDEDOR","CLIENTE")
                 .requestMatchers(HttpMethod.PUT,"/api/orders/**").hasAnyRole("ADMINISTRADOR","VENDEDOR")
                 .requestMatchers(HttpMethod.DELETE,"/api/orders/**").hasRole("ADMINISTRADOR")
+                .requestMatchers(HttpMethod.PUT,"/api/users/me").authenticated()
                 .requestMatchers("/api/products/**","/api/categories/**","/api/users/**","/api/reports/**","/api/messages/**").hasRole("ADMINISTRADOR")
                 .anyRequest().authenticated())
             .oauth2ResourceServer(resource->resource.jwt(jwt->jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))

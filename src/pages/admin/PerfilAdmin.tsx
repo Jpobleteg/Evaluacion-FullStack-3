@@ -1,10 +1,11 @@
-import { Sesion, Usuarios } from "../../lib/store.ts";
+import { Sesion } from "../../lib/store.ts";
 import { Validar } from "../../lib/validaciones.ts";
 import { useStore, useTitulo } from "../../hooks/useStore.ts";
 import { useFormulario } from "../../hooks/useFormulario.ts";
 import { useAvisos } from "../../context/AvisosContext.tsx";
 import Campo from "../../components/Campo.tsx";
 import CabeceraAdmin from "../../components/admin/CabeceraAdmin.tsx";
+import { actualizarPerfil } from "../../lib/api.ts";
 
 /* Perfil del administrador / vendedor: datos personales y cambio de contraseña */
 export default function PerfilAdmin() {
@@ -19,20 +20,25 @@ export default function PerfilAdmin() {
       nombre: val => Validar.requerido(val, "El nombre") || Validar.maxLargo(val, 50, "El nombre"),
       apellidos: val => Validar.requerido(val, "Los apellidos") || Validar.maxLargo(val, 100, "Los apellidos"),
       telefono: val => Validar.telefono(val),
-      actual: (val, vals) => (vals.nueva && val !== u.password ? "La contraseña actual no es correcta." : ""),
+      actual: (val, vals) => (vals.nueva && !val ? "Ingresa tu contraseña actual." : ""),
       nueva: val => Validar.password(val),
       nueva2: (val, vals) => (vals.nueva && val !== vals.nueva ? "Las contraseñas no coinciden." : "")
     },
     { nueva: ["nueva2", "actual"] }
   );
 
-  const guardar = enviar(d => {
-    const cambios = { nombre: d.nombre.trim(), apellidos: d.apellidos.trim(), telefono: d.telefono.trim() };
-    if (d.nueva) cambios.password = d.nueva;
-    Usuarios.guardar({ ...u, ...cambios }, u.run);
-    Sesion.iniciar({ ...u, ...cambios });
-    avisar(d.nueva ? "Perfil y contraseña actualizados." : "Perfil actualizado.");
-    reiniciar({ ...d, actual: "", nueva: "", nueva2: "" });
+  const guardar = enviar(async d => {
+    try {
+      const actualizado = await actualizarPerfil({
+        ...u, nombre: d.nombre.trim(), apellidos: d.apellidos.trim(), telefono: d.telefono.trim(),
+        actual: d.actual, nueva: d.nueva
+      });
+      Sesion.iniciar({ ...u, ...actualizado, telefono: d.telefono.trim() });
+      avisar(d.nueva ? "Perfil y contraseña actualizados." : "Perfil actualizado.");
+      reiniciar({ ...d, actual: "", nueva: "", nueva2: "" });
+    } catch (error) {
+      avisar(error.message || "No se pudo actualizar el perfil.", "error");
+    }
   });
 
   return (

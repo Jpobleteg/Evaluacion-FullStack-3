@@ -4,6 +4,7 @@ import { Sesion } from "../../lib/store.ts";
 import { useStore } from "../../hooks/useStore.ts";
 import { useAvisos } from "../../context/AvisosContext.tsx";
 import { menuPara } from "./menuAdmin.ts";
+import { listarMensajes, sincronizarOrdenes, sincronizarUsuarios } from "../../lib/api.ts";
 
 /* Estructura del panel: menú lateral + contenido.
    En pantallas grandes el menú está fijo; en móvil se abre con "☰ Menú".
@@ -17,6 +18,13 @@ export default function LayoutAdmin() {
   const [abierto, setAbierto] = useState(false);
 
   useEffect(() => { setAbierto(false); }, [pathname]);
+
+  useEffect(() => {
+    if (!s) return;
+    const cargas = [sincronizarOrdenes()];
+    if (s.tipo === "Administrador") cargas.push(sincronizarUsuarios(), listarMensajes());
+    Promise.all(cargas).catch(error => avisar(`No se pudieron sincronizar los datos del panel: ${error.message}`, "error"));
+  }, [s?.run, s?.tipo, avisar]);
 
   const salir = () => {
     void Sesion.cerrar().then(

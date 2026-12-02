@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Categorias } from "../../lib/store.ts";
 import { Validar } from "../../lib/validaciones.ts";
-import { useTitulo } from "../../hooks/useStore.ts";
+import { useStore, useTitulo } from "../../hooks/useStore.ts";
 import { useFormulario } from "../../hooks/useFormulario.ts";
 import { useAvisos } from "../../context/AvisosContext.tsx";
 import Campo from "../../components/Campo.tsx";
@@ -11,6 +11,7 @@ import { actualizarCategoria, crearCategoria } from "../../lib/api.ts";
 
 /* Nueva categoría / Editar categoría */
 export default function CategoriaForm() {
+  useStore();
   const { id } = useParams();
   const editando = id ? Categorias.obtener(id) : null;
   useTitulo(`${id ? "Editar" : "Nueva"} categoría | Administrador Mil Sabores`);

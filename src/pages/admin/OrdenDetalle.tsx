@@ -4,6 +4,7 @@ import { useStore, useTitulo } from "../../hooks/useStore.ts";
 import { useAvisos } from "../../context/AvisosContext.tsx";
 import CabeceraAdmin from "../../components/admin/CabeceraAdmin.tsx";
 import Boleta from "../../components/Boleta.tsx";
+import { actualizarEstadoOrden } from "../../lib/api.ts";
 
 /* Mostrar boleta de una orden */
 export default function OrdenDetalle() {
@@ -13,6 +14,15 @@ export default function OrdenDetalle() {
   const { esAdmin } = useOutletContext();
   const avisar = useAvisos();
   const o = Ordenes.obtener(numero);
+
+  const cambiarEstado = async estado => {
+    try {
+      await actualizarEstadoOrden(numero, estado);
+      avisar(`Orden ${numero}: ${estado}.`);
+    } catch (error) {
+      avisar(error.message || "No se pudo actualizar la orden.", "error");
+    }
+  };
 
   return (
     <>
@@ -28,7 +38,7 @@ export default function OrdenDetalle() {
               <div className="d-flex flex-wrap gap-2 align-items-center no-imprimir">
                 <label htmlFor="estado-orden" className="fw-bold">Cambiar estado:</label>
                 <select id="estado-orden" className="form-select w-auto" value={o.estado}
-                  onChange={e => { Ordenes.cambiarEstado(o.numero, e.target.value); avisar(`Orden ${o.numero}: ${e.target.value}.`); }}>
+                  onChange={e => { void cambiarEstado(e.target.value); }}>
                   {ESTADOS.map(e => <option key={e}>{e}</option>)}
                 </select>
               </div>

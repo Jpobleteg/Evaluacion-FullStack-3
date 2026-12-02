@@ -1,21 +1,28 @@
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Usuarios } from "../../lib/store.ts";
-import { useTitulo } from "../../hooks/useStore.ts";
+import { useStore, useTitulo } from "../../hooks/useStore.ts";
 import { useAvisos } from "../../context/AvisosContext.tsx";
 import CabeceraAdmin from "../../components/admin/CabeceraAdmin.tsx";
 import FormularioUsuario from "../../components/FormularioUsuario.tsx";
+import { actualizarUsuario, crearUsuario } from "../../lib/api.ts";
 
 export default function UsuarioForm() {
+  useStore();
   const { run } = useParams();
   const editando = run ? Usuarios.buscarPorRun(run) : null;
   useTitulo(`${run ? "Editar" : "Nuevo"} usuario | Administrador Mil Sabores`);
   const avisar = useAvisos();
   const navigate = useNavigate();
 
-  const guardar = datos => {
-    Usuarios.guardar(editando ? { ...editando, ...datos } : datos, editando && editando.run);
-    avisar(editando ? "Usuario actualizado." : "Usuario creado.");
-    setTimeout(() => navigate("/admin/usuarios"), 700);
+  const guardar = async datos => {
+    try {
+      const usuario = editando ? { ...editando, ...datos } : datos;
+      if (editando) await actualizarUsuario(editando.run, usuario);
+      else await crearUsuario(usuario);
+      avisar(editando ? "Usuario actualizado." : "Usuario creado.");
+      setTimeout(() => navigate("/admin/usuarios"), 700);
+    } catch (error) {
+      avisar(error.message || "No se pudo guardar el usuario.", "error");
+    }
   };
 
   return (

@@ -32,7 +32,10 @@ function renderizarProtegido(ruta, roles) {
 const test = specify;
 
 describe("Panel administrador", () => {
-  beforeEach(datosLimpios);
+  beforeEach(() => {
+    datosLimpios();
+    simularApiCatalogo();
+  });
 
   describe("<RequiereRol /> — control de acceso", () => {
     test("sin sesión redirige a /login", async () => {
@@ -68,12 +71,12 @@ describe("Panel administrador", () => {
     expect(screen.queryByRole("link", { name: /Reportes/ })).toBeNull();
   });
 
-  test("<AdminProductos /> pagina de a 8 y elimina con confirmación", () => {
+  test("<AdminProductos /> pagina de a 8 y elimina con confirmación", async () => {
     spyOn(window, "confirm").and.returnValue(true);
     renderizarAdmin(<AdminProductos />, { ruta: "/admin/productos", path: "/admin/productos" });
     expect(screen.getAllByRole("row").length).toBe(9); // encabezado + 8
     fireEvent.click(screen.getAllByRole("button", { name: "Eliminar" })[0]);
-    expect(Productos.buscar("TC001")).toBeUndefined();
+    expect(await esperar(() => !Productos.buscar("TC001"))).toBeTrue();
   });
 
   test("<AdminProductos /> oculta Editar/Eliminar al vendedor", () => {
@@ -99,7 +102,7 @@ describe("Panel administrador", () => {
       expect(screen.getByText("El precio de oferta debe ser menor que el precio normal.")).toBeTruthy();
     });
 
-    test("crea un producto nuevo con datos válidos", () => {
+    test("crea un producto nuevo con datos válidos", async () => {
       renderizarAdmin(<FormularioProducto editando={null} />, { ruta: "/x", path: "/x" });
       const escribir = (e, v) => fireEvent.change(screen.getByLabelText(e), { target: { value: v } });
       escribir(/Código producto/, "kc001");
@@ -108,15 +111,16 @@ describe("Panel administrador", () => {
       escribir(/^Precio \(CLP\)/, "18000");
       escribir(/^Stock \*/, "5");
       fireEvent.click(screen.getByRole("button", { name: "Guardar producto" }));
+      expect(await esperar(() => Boolean(Productos.buscar("KC001")))).toBeTrue();
       expect(Productos.buscar("KC001")).toEqual(jasmine.objectContaining({ nombre: "Kuchen de Murta", precio: 18000, stock: 5 }));
     });
 
-    test("al editar carga los datos actuales y guarda los cambios", () => {
+    test("al editar carga los datos actuales y guarda los cambios", async () => {
       renderizarAdmin(<FormularioProducto editando={Productos.buscar("PI001")} />, { ruta: "/x", path: "/x" });
       expect(screen.getByLabelText(/^Nombre/).value).toBe("Mousse de Chocolate");
       fireEvent.change(screen.getByLabelText(/^Stock \*/), { target: { value: "99" } });
       fireEvent.click(screen.getByRole("button", { name: "Guardar producto" }));
-      expect(Productos.buscar("PI001").stock).toBe(99);
+      expect(await esperar(() => Productos.buscar("PI001").stock === 99)).toBeTrue();
     });
   });
 
@@ -125,15 +129,16 @@ describe("Panel administrador", () => {
       renderizarAdmin(<CategoriaForm />, { ruta: "/admin/categorias/nueva", path: "/admin/categorias/nueva" });
       fireEvent.change(screen.getByLabelText(/^Nombre/), { target: { value: "Kuchen" } });
       fireEvent.click(screen.getByRole("button", { name: "Guardar categoría" }));
+      expect(await esperar(() => Boolean(Categorias.obtener("kuchen")))).toBeTrue();
       expect(Categorias.obtener("kuchen").nombre).toBe("Kuchen");
       expect(await esperar(() => rutaActual() === "/admin/categorias")).toBeTrue();
     });
 
-    test("<AdminCategorias /> no elimina categorías con productos", () => {
+    test("<AdminCategorias /> no elimina categorías con productos", async () => {
       spyOn(window, "confirm").and.returnValue(true);
       renderizarAdmin(<AdminCategorias />, { ruta: "/x", path: "/x" });
       fireEvent.click(screen.getAllByRole("button", { name: "Eliminar" })[0]);
-      expect(screen.getByText(/No se puede eliminar/)).toBeTruthy();
+      expect(await screen.findByText(/No se puede eliminar/)).toBeTruthy();
       expect(Categorias.todas().length).toBe(8);
     });
   });
@@ -144,3 +149,54 @@ describe("Panel administrador", () => {
     expect(screen.getAllByText("Sin ventas registradas.").length).toBe(2);
   });
 });
+
+function simularApiCatalogo() {
+  let categorias = Categorias.todas().map(c => ({ id: c.id, name: c.nombre, description: c.descripcion || "" }));
+  let productos = Productos.todos().map(p => ({
+    code: p.codigo, categoryId: categorias.find(c => c.name === p.categoria)?.id || "",
+    category: p.categoria, name: p.nombre, description: p.descripcion, price: p.precio,
+    offerPrice: p.precioOferta || null, stock: p.stock, criticalStock: p.stockCritico || 0,
+    customizable: p.personalizable, image: p.imagen
+  }));
+  spyOn(window, "fetch").and.callFake(async (url, options = {}) => {
+    const ruta = String(url);
+    const metodo = options.method || "GET";
+    const json = value => new Response(JSON.stringify(value), { status: 200, headers: { "Content-Type": "application/json" } });
+    if (ruta === "/api/categories" && metodo === "GET") return json(categorias);
+    if (ruta === "/api/products" && metodo === "GET") return json(productos);
+    if (ruta === "/api/categories" && metodo === "POST") {
+      const body = JSON.parse(options.body);
+      const id = body.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const categoria = { id, name: body.name, description: body.description };
+      categorias.push(categoria);
+      return new Response(JSON.stringify(categoria), { status: 201, headers: { "Content-Type": "application/json" } });
+    }
+    if (ruta.startsWith("/api/categories/") && metodo === "DELETE") {
+      const id = decodeURIComponent(ruta.split("/").pop());
+      if (productos.some(p => p.categoryId === id)) return new Response(JSON.stringify({ error: "No se puede eliminar: la categoría todavía tiene productos." }), { status: 409, headers: { "Content-Type": "application/json" } });
+      categorias = categorias.filter(c => c.id !== id);
+      return new Response(null, { status: 204 });
+    }
+    if (ruta === "/api/products" && metodo === "POST") {
+      const body = JSON.parse(options.body);
+      const categoria = categorias.find(c => c.id === body.categoryId);
+      const producto = { ...body, category: categoria.name };
+      productos.push(producto);
+      return new Response(JSON.stringify(producto), { status: 201, headers: { "Content-Type": "application/json" } });
+    }
+    if (ruta.startsWith("/api/products/") && metodo === "PUT") {
+      const code = decodeURIComponent(ruta.split("/").pop());
+      const body = JSON.parse(options.body);
+      const categoria = categorias.find(c => c.id === body.categoryId);
+      const producto = { ...body, category: categoria.name };
+      productos = productos.map(p => p.code === code ? producto : p);
+      return json(producto);
+    }
+    if (ruta.startsWith("/api/products/") && metodo === "DELETE") {
+      const code = decodeURIComponent(ruta.split("/").pop());
+      productos = productos.filter(p => p.code !== code);
+      return new Response(null, { status: 204 });
+    }
+    return new Response(JSON.stringify({ error: "Ruta simulada no encontrada." }), { status: 404, headers: { "Content-Type": "application/json" } });
+  });
+}

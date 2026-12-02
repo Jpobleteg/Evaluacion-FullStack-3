@@ -15,6 +15,11 @@ interface ApiProduct {
 }
 
 interface ApiCategory { id: string; name: string; description: string }
+interface ApiUser {
+  run: string; firstName: string; lastName: string; email: string; birthDate: string | null;
+  role: "ADMINISTRADOR" | "VENDEDOR" | "CLIENTE"; region: string; commune: string;
+  address: string; promoCode: string; freeCakeYear: number | null;
+}
 
 function productoLocal(producto: ApiProduct) {
   return {
@@ -185,6 +190,123 @@ export async function crearMensaje(mensaje: { name: string; email: string; subje
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(mensaje)
   });
+}
+
+const rolesLocales = { ADMINISTRADOR: "Administrador", VENDEDOR: "Vendedor", CLIENTE: "Cliente" };
+const rolesApi = { Administrador: "ADMINISTRADOR", Vendedor: "VENDEDOR", Cliente: "CLIENTE" };
+
+function usuarioLocal(usuario: ApiUser) {
+  return {
+    run: usuario.run, nombre: usuario.firstName, apellidos: usuario.lastName, correo: usuario.email,
+    fechaNacimiento: usuario.birthDate || "", tipo: rolesLocales[usuario.role], region: usuario.region,
+    comuna: usuario.commune, direccion: usuario.address, codigoPromo: usuario.promoCode || "",
+    tortaGratisAnio: usuario.freeCakeYear, telefono: "", preferencias: []
+  };
+}
+
+export async function sincronizarUsuarios() {
+  const usuarios = await solicitar<ApiUser[]>("/users");
+  db.usuarios.reemplazar(usuarios.map(usuarioLocal));
+}
+
+function usuarioRequest(usuario: Record<string, unknown>) {
+  return {
+    run: usuario.run, firstName: usuario.nombre, lastName: usuario.apellidos,
+    email: usuario.correo, password: usuario.password || null,
+    birthDate: usuario.fechaNacimiento || null, role: rolesApi[String(usuario.tipo)],
+    region: usuario.region, commune: usuario.comuna, address: usuario.direccion,
+    promoCode: usuario.codigoPromo || ""
+  };
+}
+
+export async function crearUsuario(usuario: Record<string, unknown>) {
+  await solicitar("/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(usuarioRequest(usuario)) });
+  await sincronizarUsuarios();
+}
+
+export async function actualizarUsuario(run: string, usuario: Record<string, unknown>) {
+  await solicitar(`/users/${encodeURIComponent(run)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(usuarioRequest(usuario)) });
+  await sincronizarUsuarios();
+}
+
+export async function eliminarUsuario(run: string) {
+  await solicitar(`/users/${encodeURIComponent(run)}`, { method: "DELETE" });
+  await sincronizarUsuarios();
+}
+
+export async function actualizarPerfil(datos: Record<string, unknown>) {
+  const respuesta = await solicitar<ApiUser>("/users/me", {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      firstName: datos.nombre, lastName: datos.apellidos, birthDate: datos.fechaNacimiento || null,
+      region: datos.region, commune: datos.comuna, address: datos.direccion, promoCode: datos.codigoPromo || "",
+      currentPassword: datos.actual || null, newPassword: datos.nueva || null
+    })
+  });
+  const usuario = { ...(db.usuarios.obtener(respuesta.run) || {}), ...usuarioLocal(respuesta) };
+  if (db.usuarios.existe(usuario.run)) db.usuarios.actualizar(usuario.run, usuario);
+  else db.usuarios.crear(usuario);
+  return usuario;
+}
+
+const estadosOrden = {
+  EN_PREPARACION: "En preparación", LISTO: "Listo", EN_CAMINO: "En camino", ENTREGADO: "Entregado"
+};
+const estadosOrdenApi = Object.fromEntries(Object.entries(estadosOrden).map(([api, local]) => [local, api]));
+
+function ordenLocal(orden: ApiOrder) {
+  return {
+    numero: orden.number, fecha: orden.createdAt, cliente: orden.customerName,
+    datosCliente: { nombre: orden.customerName, apellidos: "", correo: orden.customerEmail },
+    correo: orden.customerEmail,
+    items: orden.items.map(item => ({ codigo: item.code, nombre: item.name, categoria: item.category,
+      cantidad: item.quantity, unitario: item.unitPrice, tamano: item.size, mensaje: item.message })),
+    subtotal: orden.subtotal, descuento: orden.discount, total: orden.total,
+    entrega: { fecha: orden.deliveryDate, direccion: orden.deliveryAddress, region: orden.deliveryRegion,
+      comuna: orden.deliveryCommune, indicaciones: orden.deliveryInstructions },
+    autorizacion: "", estado: estadosOrden[orden.status]
+  };
+}
+
+export async function sincronizarOrdenes() {
+  const ordenes = await solicitar<ApiOrder[]>("/orders");
+  db.ordenes.reemplazar(ordenes.map(ordenLocal));
+}
+
+export async function actualizarEstadoOrden(numero: string, estado: string) {
+  const orden = await solicitar<ApiOrder>(`/orders/${encodeURIComponent(numero)}`, {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status: estadosOrdenApi[estado] })
+  });
+  db.ordenes.actualizar(numero, ordenLocal(orden));
+}
+
+export async function eliminarOrden(numero: string) {
+  await solicitar(`/orders/${encodeURIComponent(numero)}`, { method: "DELETE" });
+  await sincronizarOrdenes();
+}
+
+export function obtenerResumenApi() {
+  return solicitar<{ ventasTotales: number; ordenesTotales: number; productosCriticos: number }>("/reports/summary");
+}
+
+export async function listarMensajes() {
+  const mensajes = await solicitar<Array<{ id: number; name: string; email: string; subject: string; message: string; createdAt: string }>>("/messages");
+  db.mensajes.reemplazar(mensajes.map(m => ({ id: String(m.id), nombre: m.name, correo: m.email,
+    asunto: m.subject, comentario: m.message, fecha: m.createdAt })));
+}
+
+export async function actualizarMensaje(id: string, mensaje: Record<string, unknown>) {
+  await solicitar(`/messages/${encodeURIComponent(id)}`, {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: mensaje.nombre, email: mensaje.correo, subject: mensaje.asunto, message: mensaje.comentario })
+  });
+  await listarMensajes();
+}
+
+export async function eliminarMensaje(id: string) {
+  await solicitar(`/messages/${encodeURIComponent(id)}`, { method: "DELETE" });
+  await listarMensajes();
 }
 
 export function crearOrden(orden: NuevaOrden) {

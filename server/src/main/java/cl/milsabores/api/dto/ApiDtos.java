@@ -61,7 +61,7 @@ public final class ApiDtos {
         List<OrderLineResponse> items) {}
     public record OrderStatusRequest(@NotNull OrderStatus status) {}
 
-    public record MessageRequest(@NotBlank @Size(max=120) String name, @NotBlank @Email String email,
+    public record MessageRequest(@NotBlank @Size(max=120) String name, @Email @Size(max=180) String email,
         @NotBlank @Size(max=160) String subject, @NotBlank @Size(max=3000) String message) {}
     public record MessageResponse(Long id, String name, String email, String subject, String message, OffsetDateTime createdAt) {}
     public record ErrorResponse(String error) {}

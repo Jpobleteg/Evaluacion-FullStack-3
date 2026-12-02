@@ -180,6 +180,13 @@ export async function eliminarCategoria(id: string) {
   await sincronizarCatalogo();
 }
 
+export async function crearMensaje(mensaje: { name: string; email: string; subject: string; message: string }) {
+  return solicitar("/messages", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(mensaje)
+  });
+}
+
 export function crearOrden(orden: NuevaOrden) {
   const userRun = Sesion.actual()?.run;
   return solicitar<ApiOrder>("/orders", {

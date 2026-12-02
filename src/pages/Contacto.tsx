@@ -1,4 +1,6 @@
-import { Mensajes, Sesion } from "../lib/store.ts";
+import { useState } from "react";
+import { Sesion } from "../lib/store.ts";
+import { crearMensaje } from "../lib/api.ts";
 import { Validar } from "../lib/validaciones.ts";
 import { useTitulo } from "../hooks/useStore.ts";
 import { useFormulario } from "../hooks/useFormulario.ts";
@@ -14,6 +16,7 @@ export default function Contacto() {
   useTitulo("Contacto | Pastelería Mil Sabores");
   const avisar = useAvisos();
   const s = Sesion.usuario();
+  const [enviando, setEnviando] = useState(false);
 
   const { valores, errores, resumen, campo, enviar, reiniciar } = useFormulario(
     { nombre: s ? `${s.nombre} ${s.apellidos}` : "", correo: s ? s.correo : "", comentario: "" },
@@ -25,10 +28,21 @@ export default function Contacto() {
     }
   );
 
-  const enviarMensaje = enviar(v => {
-    Mensajes.agregar({ nombre: v.nombre.trim(), correo: v.correo.trim(), comentario: v.comentario.trim() });
-    avisar("¡Mensaje enviado! Te responderemos pronto.");
-    reiniciar({ nombre: "", correo: "", comentario: "" });
+  const enviarMensaje = enviar(async v => {
+    setEnviando(true);
+    try {
+      await crearMensaje({
+        name: v.nombre.trim(), email: v.correo.trim(),
+        subject: "Consulta desde el formulario de contacto",
+        message: v.comentario.trim()
+      });
+      avisar("¡Mensaje enviado! Te responderemos pronto.");
+      reiniciar({ nombre: "", correo: "", comentario: "" });
+    } catch (error) {
+      avisar(error.message || "No se pudo enviar el mensaje. Inténtalo nuevamente.", "error");
+    } finally {
+      setEnviando(false);
+    }
   });
 
   return (
@@ -44,7 +58,7 @@ export default function Contacto() {
         <Campo id="comentario" label="Comentario *" error={errores.comentario} max={500} largo={valores.comentario.length}>
           <textarea rows="5" placeholder="Cuéntanos en qué te podemos ayudar" {...campo("comentario")} />
         </Campo>
-        <div className="col-12"><button className="btn btn-primary btn-lg w-100" type="submit">Enviar mensaje</button></div>
+        <div className="col-12"><button className="btn btn-primary btn-lg w-100" type="submit" disabled={enviando}>{enviando ? "Enviando…" : "Enviar mensaje"}</button></div>
       </form>
     </TarjetaFormulario>
   );

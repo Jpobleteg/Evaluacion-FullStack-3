@@ -15,9 +15,10 @@ public class MessageService {
     public MessageService(MessageRepository messages){this.messages=messages;}
     @Transactional(readOnly=true) public List<MessageResponse> all(){return messages.findAll().stream().map(MessageService::map).toList();}
     @Transactional(readOnly=true) public MessageResponse get(long id){return map(find(id));}
-    @Transactional public MessageResponse create(MessageRequest r){return map(messages.save(new ContactMessage(r.name().trim(),r.email().trim(),r.subject().trim(),r.message().trim())));}
-    @Transactional public MessageResponse update(long id,MessageRequest r){ContactMessage m=find(id);m.update(r.name().trim(),r.email().trim(),r.subject().trim(),r.message().trim());return map(m);}
+    @Transactional public MessageResponse create(MessageRequest r){return map(messages.save(new ContactMessage(r.name().trim(),email(r.email()),r.subject().trim(),r.message().trim())));}
+    @Transactional public MessageResponse update(long id,MessageRequest r){ContactMessage m=find(id);m.update(r.name().trim(),email(r.email()),r.subject().trim(),r.message().trim());return map(m);}
     @Transactional public void delete(long id){messages.delete(find(id));}
     private ContactMessage find(long id){return messages.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"El mensaje no existe."));}
+    private static String email(String value){return value==null?"":value.trim();}
     private static MessageResponse map(ContactMessage m){return new MessageResponse(m.getId(),m.getName(),m.getEmail(),m.getSubject(),m.getMessage(),m.getCreatedAt());}
 }

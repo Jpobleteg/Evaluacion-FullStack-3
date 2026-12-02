@@ -60,8 +60,8 @@ export default function CategoriaForm() {
               ayuda={editando ? "Si cambias el nombre, sus productos se actualizan automáticamente." : undefined}>
               <input type="text" autoComplete="off" {...campo("nombre")} />
             </Campo>
-            <Campo id="descripcion" label="Descripción" opcional="(opcional)" error={errores.descripcion} max={200} largo={v.descripcion.length}>
-              <textarea rows="3" {...campo("descripcion")} />
+            <Campo id="descripcion" label="Descripción" opcional="(opcional)" ayuda="Máximo 200 caracteres." error={errores.descripcion} max={200} largo={v.descripcion.length}>
+              <textarea rows={3} {...campo("descripcion")} />
             </Campo>
             <div className="col-12"><button type="submit" className="btn btn-primary w-100" disabled={guardando}>{guardando ? "Guardando…" : "Guardar categoría"}</button></div>
           </form>

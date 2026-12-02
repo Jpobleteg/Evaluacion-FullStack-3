@@ -23,7 +23,7 @@ Se mantiene el diseño, los datos, las validaciones y las reglas de negocio del 
    ```bash
    npm run dev
    ```
-   Se abrirá el navegador en <http://localhost:5174/>. Los cambios en el código se ven al instante.
+   Se abrirá el navegador en <http://localhost:5174/>. Los cambios en el código se ven al instante. o el servidor que encuentre disponible.
 
 ## Backend y base de datos
 
@@ -109,9 +109,6 @@ Las pruebas de integración de `server/` usan H2 en memoria y revisan conexión,
 
 - Al iniciar, React solicita `GET /api/products` y `GET /api/categories`, y adapta las respuestas al modelo de catálogo que ya usa la interfaz.
 - El panel de administración crea, edita y elimina productos y categorías mediante los endpoints protegidos de Spring Boot. Después de cada cambio, vuelve a cargar productos y categorías desde PostgreSQL para mantener la tienda sincronizada.
-- El formulario de contacto crea mensajes con `POST /api/messages`; el panel puede listarlos con `GET /api/messages` usando una sesión de administrador.
-- Al abrir el panel, el frontend carga las órdenes desde `/api/orders`; los cambios de estado y eliminaciones se envían al backend. El panel administrativo también consume el CRUD de `/api/users` y `/api/messages`, y `/api/reports/summary` aporta los indicadores de ventas.
-- El historial de compras se carga desde `/api/orders`; el perfil propio se actualiza con `PUT /api/users/me`, que conserva el rol y comprueba la contraseña actual si se solicita cambiarla.
 - El frontend restaura la sesión al cargar mediante `POST /api/auth/refresh`. El access token se conserva solo en memoria; el refresh token permanece en una cookie `HttpOnly`, `SameSite=Strict`, limitada a `/api/auth`. Las solicitudes protegidas incluyen el access token Bearer y una respuesta 401 provoca como máximo una renovación y un reintento. El estado de autenticación y los tokens no se guardan en `localStorage`.
 - Iniciar sesión y registrarse usan el backend; el logout solicita la revocación de la sesión en el servidor.
 - Al pagar, el frontend envía `POST /api/orders` con líneas, entrega, datos del cliente y tarjeta de prueba. Spring Boot valida el pago y la fecha, calcula el total desde los precios del servidor, comprueba el stock y registra la orden y el descuento de inventario dentro de una transacción PostgreSQL.

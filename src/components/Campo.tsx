@@ -1,3 +1,17 @@
+import type { ReactNode } from "react";
+
+interface CampoProps {
+  id: string;
+  label: string;
+  opcional?: string;
+  ayuda?: string;
+  error?: string;
+  max?: number;
+  largo?: number;
+  className?: string;
+  children: ReactNode;
+}
+
 /* Grupo de formulario con Bootstrap: etiqueta + control + ayuda + error + contador.
    Props:
      id, label     → asocia la etiqueta al control
@@ -6,7 +20,7 @@
      error         → mensaje de error; solo se muestra si existe (renderizado condicional)
      max, largo    → contador de caracteres
      className     → clases de columna de la grilla (por defecto col-12) */
-export default function Campo({ id, label, opcional, ayuda, error, max, largo, className = "col-12", children }) {
+export default function Campo({ id, label, opcional, ayuda, error, max, largo, className = "col-12", children }: CampoProps) {
   return (
     <div className={className}>
       {label && (

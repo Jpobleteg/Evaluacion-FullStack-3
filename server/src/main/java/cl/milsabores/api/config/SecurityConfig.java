@@ -25,10 +25,13 @@ import java.util.Arrays;
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
+    @SuppressWarnings("unused") // Spring consume este bean por inyección.
     @Bean PasswordEncoder passwordEncoder(){return new BCryptPasswordEncoder();}
+    @SuppressWarnings("unused") // Bean solicitado por AuthService.
     @Bean AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
         return configuration.getAuthenticationManager();
     }
+    @SuppressWarnings("unused") // Inyectado en el filtro JWT.
     @Bean JwtAuthenticationConverter jwtAuthenticationConverter(){
         JwtGrantedAuthoritiesConverter authorities=new JwtGrantedAuthoritiesConverter();
         authorities.setAuthoritiesClaimName("roles");
@@ -37,11 +40,13 @@ public class SecurityConfig {
         converter.setJwtGrantedAuthoritiesConverter(authorities);
         return converter;
     }
+    @SuppressWarnings("unused") // Spring lo conecta con el proveedor de autenticación.
     @Bean UserDetailsService userDetailsService(UserRepository users){
         return email->users.findByEmailIgnoreCase(email).map(account->User.withUsername(account.getEmail())
             .password(account.getPasswordHash()).roles(account.getRole().name()).build())
             .orElseThrow(()->new UsernameNotFoundException("Usuario no encontrado"));
     }
+    @SuppressWarnings("unused") // Filtro de seguridad principal administrado por Spring.
     @Bean SecurityFilterChain securityFilterChain(HttpSecurity http,JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
         return http.csrf(csrf->csrf.disable()).cors(cors->{})
             .sessionManagement(session->session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -59,9 +64,10 @@ public class SecurityConfig {
             .oauth2ResourceServer(resource->resource.jwt(jwt->jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
             .build();
     }
+    @SuppressWarnings("unused") // Spring lo conecta automáticamente con CORS.
     @Bean CorsConfigurationSource corsConfigurationSource(@Value("${app.cors-origins}") String origins){
         CorsConfiguration configuration=new CorsConfiguration();
-        configuration.setAllowedOrigins(Arrays.stream(origins.split(",")).map(String::trim).toList());
+        configuration.setAllowedOrigins(Arrays.stream(origins.split(",")).map(origin->origin.trim()).toList());
         configuration.setAllowCredentials(true);
         configuration.setAllowedMethods(Arrays.asList("GET","POST","PUT","PATCH","DELETE","OPTIONS"));
         configuration.setAllowedHeaders(Arrays.asList("Authorization","Content-Type"));

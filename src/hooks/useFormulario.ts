@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+type ReglasFormulario<T extends Record<string, any>> = Record<string, (valor: any, valores: T) => string>;
+
 /* =========================================================
    useFormulario — validación de formularios con React.
    reglas = { idCampo: (valor, valores) => "mensaje" | "" }
@@ -8,9 +10,13 @@ import { useState } from "react";
    dependientes = { correo: ["correo2"] } revalida la confirmación
    cuando cambia el campo original.
    ========================================================= */
-export function useFormulario(inicial, reglas, dependientes = {}) {
-  const [valores, setValores] = useState(inicial);
-  const [errores, setErrores] = useState({});
+export function useFormulario<T extends Record<string, any>>(
+  inicial: T,
+  reglas: ReglasFormulario<T>,
+  dependientes: Record<string, string[]> = {}
+) {
+  const [valores, setValores] = useState<T>(inicial);
+  const [errores, setErrores] = useState<Record<string, string>>({});
   const [resumen, setResumen] = useState("");
 
   const calcular = (id, vals) => (reglas[id] ? reglas[id](vals[id] ?? "", vals) : "");
@@ -55,7 +61,7 @@ export function useFormulario(inicial, reglas, dependientes = {}) {
     onChange: alCambiar,
     onBlur: alSalir,
     className: `${base} ${clase(id)}`.trim(),
-    "aria-invalid": errores[id] ? "true" : "false"
+    "aria-invalid": errores[id] ? "true" as const : "false" as const
   });
 
   /* Envío: valida todo; si hay errores muestra el resumen y enfoca el primero */

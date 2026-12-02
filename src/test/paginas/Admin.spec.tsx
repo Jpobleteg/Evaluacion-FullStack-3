@@ -1,5 +1,5 @@
 /* Pruebas del panel administrador: control de acceso, dashboard, CRUD de productos y categorías */
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AvisosProvider } from "../../context/AvisosContext.tsx";
 import RequiereRol from "../../components/admin/RequiereRol.tsx";
@@ -75,8 +75,8 @@ describe("Panel administrador", () => {
     spyOn(window, "confirm").and.returnValue(true);
     renderizarAdmin(<AdminProductos />, { ruta: "/admin/productos", path: "/admin/productos" });
     expect(screen.getAllByRole("row").length).toBe(9); // encabezado + 8
-    fireEvent.click(screen.getAllByRole("button", { name: "Eliminar" })[0]);
-    expect(await esperar(() => !Productos.buscar("TC001"))).toBeTrue();
+    await clickConApi(screen.getAllByRole("button", { name: "Eliminar" })[0]);
+    expect(Productos.buscar("TC001")).toBeUndefined();
   });
 
   test("<AdminProductos /> oculta Editar/Eliminar al vendedor", () => {
@@ -110,8 +110,8 @@ describe("Panel administrador", () => {
       escribir(/^Nombre/, "Kuchen de Murta");
       escribir(/^Precio \(CLP\)/, "18000");
       escribir(/^Stock \*/, "5");
-      fireEvent.click(screen.getByRole("button", { name: "Guardar producto" }));
-      expect(await esperar(() => Boolean(Productos.buscar("KC001")))).toBeTrue();
+      await clickConApi(screen.getByRole("button", { name: "Guardar producto" }));
+      expect(Productos.buscar("KC001")).toBeDefined();
       expect(Productos.buscar("KC001")).toEqual(jasmine.objectContaining({ nombre: "Kuchen de Murta", precio: 18000, stock: 5 }));
     });
 
@@ -119,8 +119,8 @@ describe("Panel administrador", () => {
       renderizarAdmin(<FormularioProducto editando={Productos.buscar("PI001")} />, { ruta: "/x", path: "/x" });
       expect(screen.getByLabelText(/^Nombre/).value).toBe("Mousse de Chocolate");
       fireEvent.change(screen.getByLabelText(/^Stock \*/), { target: { value: "99" } });
-      fireEvent.click(screen.getByRole("button", { name: "Guardar producto" }));
-      expect(await esperar(() => Productos.buscar("PI001").stock === 99)).toBeTrue();
+      await clickConApi(screen.getByRole("button", { name: "Guardar producto" }));
+      expect(Productos.buscar("PI001").stock).toBe(99);
     });
   });
 
@@ -128,8 +128,8 @@ describe("Panel administrador", () => {
     test("<CategoriaForm /> crea una categoría y vuelve al listado", async () => {
       renderizarAdmin(<CategoriaForm />, { ruta: "/admin/categorias/nueva", path: "/admin/categorias/nueva" });
       fireEvent.change(screen.getByLabelText(/^Nombre/), { target: { value: "Kuchen" } });
-      fireEvent.click(screen.getByRole("button", { name: "Guardar categoría" }));
-      expect(await esperar(() => Boolean(Categorias.obtener("kuchen")))).toBeTrue();
+      await clickConApi(screen.getByRole("button", { name: "Guardar categoría" }));
+      expect(Categorias.obtener("kuchen")).toBeDefined();
       expect(Categorias.obtener("kuchen").nombre).toBe("Kuchen");
       expect(await esperar(() => rutaActual() === "/admin/categorias")).toBeTrue();
     });
@@ -137,7 +137,7 @@ describe("Panel administrador", () => {
     test("<AdminCategorias /> no elimina categorías con productos", async () => {
       spyOn(window, "confirm").and.returnValue(true);
       renderizarAdmin(<AdminCategorias />, { ruta: "/x", path: "/x" });
-      fireEvent.click(screen.getAllByRole("button", { name: "Eliminar" })[0]);
+      await clickConApi(screen.getAllByRole("button", { name: "Eliminar" })[0]);
       expect(await screen.findByText(/No se puede eliminar/)).toBeTruthy();
       expect(Categorias.todas().length).toBe(8);
     });
@@ -198,5 +198,12 @@ function simularApiCatalogo() {
       return new Response(null, { status: 204 });
     }
     return new Response(JSON.stringify({ error: "Ruta simulada no encontrada." }), { status: 404, headers: { "Content-Type": "application/json" } });
+  });
+}
+
+async function clickConApi(elemento) {
+  await act(async () => {
+    fireEvent.click(elemento);
+    await new Promise(resolve => setTimeout(resolve, 50));
   });
 }

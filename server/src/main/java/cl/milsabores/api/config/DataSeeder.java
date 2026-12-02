@@ -31,7 +31,7 @@ public class DataSeeder implements CommandLineRunner {
             new CategorySeed("veganos","Productos Vegana","Sin ingredientes de origen animal."),
             new CategorySeed("tortas-especiales","Tortas Especiales","Tortas diseñadas a pedido."));
         categoryData.forEach(c->categories.findById(c.id()).orElseGet(()->categories.save(new Category(c.id(),c.name(),c.description()))));
-        Map<String,Category> byName=categories.findAll().stream().collect(Collectors.toMap(Category::getName,c->c));
+        Map<String,Category> byName=categories.findAll().stream().collect(Collectors.toMap(c->c.getName(),c->c));
         List<ProductSeed> productData=List.of(
             new ProductSeed("TC001","Tortas Cuadradas","Torta Cuadrada de Chocolate",45000,null,10,3,true),
             new ProductSeed("TC002","Tortas Cuadradas","Torta Cuadrada de Frutas",50000,42000,8,3,true),

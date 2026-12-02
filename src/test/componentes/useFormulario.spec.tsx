@@ -1,10 +1,10 @@
 /* Pruebas de ESTADO de formularios: hook useFormulario + página Login */
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useFormulario } from "../../hooks/useFormulario.ts";
 import { Validar } from "../../lib/validaciones.ts";
 import { Sesion } from "../../lib/store.ts";
 import Login from "../../pages/Login.tsx";
-import { datosLimpios, esperar, renderizar, rutaActual } from "../helpers.tsx";
+import { datosLimpios, renderizar, rutaActual } from "../helpers.tsx";
 
 /* Componente mínimo para probar el hook */
 function FormPrueba({ onEnviar }) {
@@ -57,9 +57,9 @@ describe("useFormulario — gestión del estado del formulario", () => {
 describe("<Login />", () => {
   beforeEach(datosLimpios);
 
-  test("muestra errores de validación al enviar vacío", () => {
+  test("muestra errores de validación al enviar vacío", async () => {
     renderizar(<Login />);
-    fireEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
+    await clickConAct(screen.getByRole("button", { name: "Iniciar sesión" }));
     expect(screen.getByText("Debes completar el correo.")).toBeTruthy();
     expect(screen.getByText("Debes completar la contraseña.")).toBeTruthy();
   });
@@ -99,9 +99,16 @@ describe("<Login />", () => {
     renderizar(<Login />, { ruta: "/login" });
     fireEvent.change(screen.getByLabelText("Correo"), { target: { value: "admin@duoc.cl" } });
     fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: "admin123" } });
-    fireEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
-    expect(await esperar(() => Sesion.actual()?.tipo === "Administrador")).toBeTrue();
+    await clickConAct(screen.getByRole("button", { name: "Iniciar sesión" }), 800);
+    expect(Sesion.actual()?.tipo).toBe("Administrador");
     expect(Sesion.actual().tipo).toBe("Administrador");
-    expect(await esperar(() => rutaActual() === "/admin")).toBeTrue();
+    expect(rutaActual()).toBe("/admin");
   });
 });
+
+async function clickConAct(elemento, esperaMs = 50) {
+  await act(async () => {
+    fireEvent.click(elemento);
+    await new Promise(resolve => setTimeout(resolve, esperaMs));
+  });
+}

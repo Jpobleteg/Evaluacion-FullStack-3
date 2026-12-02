@@ -1,12 +1,12 @@
 /* Pruebas del flujo de compra: Checkout, Compra exitosa y Pago con error.
    La pasarela de pago se reemplaza con un MOCK (spyOn) para controlar el resultado. */
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import Checkout from "../../pages/Checkout.tsx";
 import CompraExitosa from "../../pages/CompraExitosa.tsx";
 import PagoFallido from "../../pages/PagoFallido.tsx";
 import { Carrito, Ordenes, Pasarela, Productos } from "../../lib/store.ts";
 import { IntentoPago, rangoEntrega, validarFechaEntrega } from "../../lib/checkout.ts";
-import { datosLimpios, esperar, iniciarSesionComo, renderizar, rutaActual } from "../helpers.tsx";
+import { datosLimpios, iniciarSesionComo, renderizar, rutaActual } from "../helpers.tsx";
 
 /* Próxima fecha válida (no domingo) para la entrega */
 function fechaValida() {
@@ -90,8 +90,8 @@ describe("Flujo de compra", () => {
     iniciarSesionComo("rosa@gmail.com");
     renderizar(<Checkout />, { ruta: "/checkout" });
     completarPago();
-    fireEvent.click(screen.getByRole("button", { name: /Pagar ahora/ }));
-    expect(await esperar(() => rutaActual() === "/compra/exitosa/B00001")).toBeTrue();
+    await clickConAct(screen.getByRole("button", { name: /Pagar ahora/ }));
+    expect(rutaActual()).toBe("/compra/exitosa/B00001");
     expect(Ordenes.obtener("B00001").autorizacion).toBe("AUT123");
     expect(Carrito.items().length).toBe(0);
     expect(fetchApi).toHaveBeenCalled();
@@ -111,7 +111,7 @@ describe("Flujo de compra", () => {
     iniciarSesionComo("rosa@gmail.com");
     renderizar(<Checkout />, { ruta: "/checkout" });
     completarPago();
-    fireEvent.click(screen.getByRole("button", { name: /Pagar ahora/ }));
+    await clickConAct(screen.getByRole("button", { name: /Pagar ahora/ }));
 
     expect(await screen.findByText(/Stock insuficiente/)).toBeTruthy();
     expect(rutaActual()).toBe("/checkout");
@@ -124,8 +124,8 @@ describe("Flujo de compra", () => {
     iniciarSesionComo("rosa@gmail.com");
     renderizar(<Checkout />, { ruta: "/checkout" });
     completarPago("4000 0000 0000 0002");
-    fireEvent.click(screen.getByRole("button", { name: /Pagar ahora/ }));
-    expect(await esperar(() => rutaActual() === "/compra/error")).toBeTrue();
+    await clickConAct(screen.getByRole("button", { name: /Pagar ahora/ }));
+    expect(rutaActual()).toBe("/compra/error");
     const intento = IntentoPago.leer();
     expect(intento.motivo).toBe("Fondos insuficientes.");
     expect(intento.datos.tarjeta).toBeUndefined(); // no guarda datos de la tarjeta
@@ -149,3 +149,10 @@ describe("Flujo de compra", () => {
     expect(screen.getByTestId("total-pagado").textContent).toBe("$10.000 CLP");
   });
 });
+
+async function clickConAct(elemento) {
+  await act(async () => {
+    fireEvent.click(elemento);
+    await new Promise(resolve => setTimeout(resolve, 50));
+  });
+}

@@ -46,6 +46,7 @@ class RestApiIntegrationTest {
     @Autowired RefreshTokenRepository refreshTokens;
 
     @DynamicPropertySource
+    @SuppressWarnings("unused") // Invocado por Spring Test al preparar el contexto.
     static void jwtProperties(DynamicPropertyRegistry registry) {
         registry.add("app.security.jwt.secret-base64", () -> TEST_JWT_SECRET);
     }
@@ -155,10 +156,12 @@ class RestApiIntegrationTest {
             Duration.ofMinutes(15)
         );
 
-        assertThrows(JwtValidationException.class,
+        JwtValidationException expiredException = assertThrows(JwtValidationException.class,
             () -> jwtDecoder.decode(expiredTokenService.issue(admin).value()));
-        assertThrows(JwtValidationException.class,
+        JwtValidationException audienceException = assertThrows(JwtValidationException.class,
             () -> jwtDecoder.decode(wrongAudienceTokenService.issue(admin).value()));
+        assertNotNull(expiredException);
+        assertNotNull(audienceException);
     }
 
     @Test
@@ -257,7 +260,7 @@ class RestApiIntegrationTest {
         String listing=mvc.perform(get("/api/messages").with(admin)).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
         boolean listed=false;
-        for(var message:objectMapper.readTree(listing))if(message.get("id").longValue()==id&&message.get("message").asText().equals("Mensaje guardado en PostgreSQL"))listed=true;
+        for(var message:objectMapper.readTree(listing))if(message.get("id").longValue()==id&&"Mensaje guardado en PostgreSQL".equals(message.get("message").asString()))listed=true;
         assertTrue(listed);
         mvc.perform(put("/api/messages/"+id).with(admin).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Contacto Editado\",\"email\":\"\",\"subject\":\"Seguimiento\",\"message\":\"Mensaje actualizado\"}"))

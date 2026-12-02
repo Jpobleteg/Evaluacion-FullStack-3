@@ -1,8 +1,15 @@
+import type { ReactNode } from "react";
 import { useOutletContext } from "react-router-dom";
 
 /* Cabecera de cada página del panel, con el botón de menú para móviles.
    Props: titulo, subtitulo, children (acciones a la derecha) */
-export default function CabeceraAdmin({ titulo, subtitulo, children }) {
+type Props = {
+  titulo: string;
+  subtitulo?: string;
+  children?: ReactNode;
+};
+
+export default function CabeceraAdmin({ titulo, subtitulo, children }: Props) {
   const { abrirMenu, menuAbierto } = useOutletContext();
   return (
     <header className="d-flex flex-wrap align-items-center gap-2 mb-4">

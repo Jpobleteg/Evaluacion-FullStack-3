@@ -7,6 +7,7 @@ import { useFormulario } from "../../hooks/useFormulario.ts";
 import { useAvisos } from "../../context/AvisosContext.tsx";
 import Campo from "../../components/Campo.tsx";
 import CabeceraAdmin from "../../components/admin/CabeceraAdmin.tsx";
+import { actualizarProducto, crearProducto } from "../../lib/api.ts";
 
 /* Nuevo producto / Editar producto */
 export default function ProductoForm() {
@@ -71,7 +72,8 @@ export function FormularioProducto({ editando }) {
   const avisoStock = v.stock !== "" && v.stockCritico !== "" && Number(v.stock) <= Number(v.stockCritico)
     ? `⚠️ El stock (${v.stock}) está igual o bajo el stock crítico (${v.stockCritico}). Se mostrará una alerta en el panel.` : "";
 
-  const guardar = enviar(val => {
+  const [guardando, setGuardando] = useState(false);
+  const guardar = enviar(async val => {
     const producto = {
       codigo: val.codigo.trim().toUpperCase(),
       nombre: val.nombre.trim(),
@@ -85,11 +87,15 @@ export function FormularioProducto({ editando }) {
       imagen: imagenData || "img/logo.svg"
     };
     try {
-      Productos.guardar(producto, editando && editando.codigo);
+      setGuardando(true);
+      if (editando) await actualizarProducto(editando.codigo, producto);
+      else await crearProducto(producto);
     } catch (err) {
+      setGuardando(false);
       avisar(err.name === "QuotaExceededError" ? "No hay espacio para guardar la imagen. Prueba con una más liviana." : err.message, "error");
       return;
     }
+    setGuardando(false);
     avisar(editando ? "Producto actualizado." : "Producto creado.");
     setTimeout(() => navigate("/admin/productos"), 700);
   });
@@ -142,7 +148,7 @@ export function FormularioProducto({ editando }) {
             </div>
           </div>
           {avisoStock && <div className="col-12"><div className="alert alert-warning mb-0" aria-live="polite">{avisoStock}</div></div>}
-          <div className="col-12"><button className="btn btn-primary btn-lg w-100" type="submit">Guardar producto</button></div>
+          <div className="col-12"><button className="btn btn-primary btn-lg w-100" type="submit" disabled={guardando}>{guardando ? "Guardando…" : "Guardar producto"}</button></div>
         </form>
       </div></section>
     </>

@@ -19,7 +19,7 @@ public final class ApiDtos {
         @NotBlank @Size(max=160) String name, @Size(max=2500) String description,
         @NotNull @PositiveOrZero Integer price, @PositiveOrZero Integer offerPrice,
         @NotNull @PositiveOrZero Integer stock, @NotNull @PositiveOrZero Integer criticalStock,
-        @NotNull Boolean customizable, @Size(max=1000) String image) {}
+        @NotNull Boolean customizable, @Size(max=1400000) String image) {}
     public record ProductResponse(String code, String categoryId, String category, String name,
         String description, Integer price, Integer offerPrice, Integer stock, Integer criticalStock,
         boolean customizable, String image) {}

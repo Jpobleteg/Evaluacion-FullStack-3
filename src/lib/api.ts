@@ -1,7 +1,8 @@
-import { Sesion } from "./store.ts";
+import { db, Sesion } from "./store.ts";
 
 interface ApiProduct {
   code: string;
+  categoryId: string;
   category: string;
   name: string;
   description: string;
@@ -11,6 +12,22 @@ interface ApiProduct {
   criticalStock: number;
   customizable: boolean;
   image: string | null;
+}
+
+interface ApiCategory { id: string; name: string; description: string }
+
+function productoLocal(producto: ApiProduct) {
+  return {
+    codigo: producto.code, categoria: producto.category, nombre: producto.name,
+    descripcion: producto.description, precio: producto.price,
+    precioOferta: producto.offerPrice, stock: producto.stock,
+    stockCritico: producto.criticalStock, personalizable: producto.customizable,
+    imagen: producto.image || "img/logo.svg"
+  };
+}
+
+function categoriaLocal(categoria: ApiCategory) {
+  return { id: categoria.id, nombre: categoria.name, descripcion: categoria.description || "" };
 }
 
 interface ApiOrderLine {
@@ -88,6 +105,7 @@ async function solicitar<T>(ruta: string, opciones: RequestInit = {}): Promise<T
     }
   }
 
+  if (respuesta.status === 204) return undefined as T;
   let datos: { error?: string };
   try {
     datos = await respuesta.json();
@@ -100,18 +118,66 @@ async function solicitar<T>(ruta: string, opciones: RequestInit = {}): Promise<T
 
 export async function listarProductos(signal?: AbortSignal) {
   const productos = await solicitar<ApiProduct[]>("/products", { signal });
-  return productos.map(producto => ({
-    codigo: producto.code,
-    categoria: producto.category,
-    nombre: producto.name,
-    descripcion: producto.description,
-    precio: producto.price,
-    precioOferta: producto.offerPrice,
-    stock: producto.stock,
-    stockCritico: producto.criticalStock,
-    personalizable: producto.customizable,
-    imagen: producto.image || "img/logo.svg"
-  }));
+  return productos.map(productoLocal);
+}
+
+export async function sincronizarCatalogo() {
+  const [productos, categorias] = await Promise.all([
+    solicitar<ApiProduct[]>("/products"), solicitar<ApiCategory[]>("/categories")
+  ]);
+  db.productos.reemplazar(productos.map(productoLocal));
+  db.categorias.reemplazar(categorias.map(categoriaLocal));
+}
+
+export async function crearProducto(producto: Record<string, unknown>) {
+  await enviarProducto("POST", "/products", producto);
+}
+
+export async function actualizarProducto(codigo: string, producto: Record<string, unknown>) {
+  await enviarProducto("PUT", `/products/${encodeURIComponent(codigo)}`, producto);
+}
+
+async function enviarProducto(method: "POST" | "PUT", ruta: string, producto: Record<string, unknown>) {
+  const categorias = await solicitar<ApiCategory[]>("/categories");
+  const categoria = categorias.find(item => item.name === producto.categoria);
+  if (!categoria) throw new Error("La categoría seleccionada ya no existe. Actualiza la página.");
+  await solicitar(ruta, {
+    method, headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      code: producto.codigo, categoryId: categoria.id, name: producto.nombre,
+      description: producto.descripcion, price: producto.precio,
+      offerPrice: producto.precioOferta === "" ? null : producto.precioOferta,
+      stock: producto.stock, criticalStock: producto.stockCritico === "" ? 0 : producto.stockCritico,
+      customizable: producto.personalizable, image: producto.imagen
+    })
+  });
+  await sincronizarCatalogo();
+}
+
+export async function eliminarProducto(codigo: string) {
+  await solicitar(`/products/${encodeURIComponent(codigo)}`, { method: "DELETE" });
+  await sincronizarCatalogo();
+}
+
+export async function crearCategoria(categoria: { nombre: string; descripcion: string }) {
+  await enviarCategoria("POST", "/categories", categoria);
+}
+
+export async function actualizarCategoria(id: string, categoria: { nombre: string; descripcion: string }) {
+  await enviarCategoria("PUT", `/categories/${encodeURIComponent(id)}`, categoria);
+}
+
+async function enviarCategoria(method: "POST" | "PUT", ruta: string, categoria: { nombre: string; descripcion: string }) {
+  await solicitar(ruta, {
+    method, headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: categoria.nombre.trim(), description: categoria.descripcion.trim() })
+  });
+  await sincronizarCatalogo();
+}
+
+export async function eliminarCategoria(id: string) {
+  await solicitar(`/categories/${encodeURIComponent(id)}`, { method: "DELETE" });
+  await sincronizarCatalogo();
 }
 
 export function crearOrden(orden: NuevaOrden) {

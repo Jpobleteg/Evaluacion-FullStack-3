@@ -6,6 +6,7 @@ import { useAvisos } from "../../context/AvisosContext.tsx";
 import CabeceraAdmin from "../../components/admin/CabeceraAdmin.tsx";
 import Paginacion, { paginar } from "../../components/admin/Paginacion.tsx";
 import TablaProductosAdmin from "../../components/admin/TablaProductosAdmin.tsx";
+import { eliminarProducto, sincronizarCatalogo } from "../../lib/api.ts";
 
 export default function AdminProductos() {
   useStore();
@@ -21,10 +22,15 @@ export default function AdminProductos() {
     (!t || (p.codigo + " " + p.nombre).toLowerCase().includes(t)) && (!categoria || p.categoria === categoria));
   const pag = paginar(lista, pagina, 8);
 
-  const eliminar = codigo => {
+  const eliminar = async codigo => {
     if (window.confirm(`¿Eliminar el producto ${codigo}?`)) {
-      Productos.eliminar(codigo);
-      avisar("Producto eliminado.");
+      try {
+        await eliminarProducto(codigo);
+        avisar("Producto eliminado.");
+      } catch (error) {
+        avisar(error.message || "No se pudo eliminar el producto.", "error");
+        void sincronizarCatalogo().catch(() => {});
+      }
     }
   };
 

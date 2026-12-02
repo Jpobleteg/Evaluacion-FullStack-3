@@ -31,7 +31,7 @@ public class Product {
     private Integer criticalStock;
     @Column(nullable = false)
     private boolean customizable;
-    @Column(nullable = false, length = 1000)
+    @Column(nullable = false, columnDefinition = "text")
     private String image = "";
 
     protected Product() {}

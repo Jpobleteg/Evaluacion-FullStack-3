@@ -4,6 +4,7 @@ import { useStore, useTitulo } from "../../hooks/useStore.ts";
 import { useAvisos } from "../../context/AvisosContext.tsx";
 import CabeceraAdmin from "../../components/admin/CabeceraAdmin.tsx";
 import TablaProductosAdmin from "../../components/admin/TablaProductosAdmin.tsx";
+import { eliminarProducto, sincronizarCatalogo } from "../../lib/api.ts";
 
 /* Listado de productos con stock igual o menor a su stock crítico */
 export default function ProductosCriticos() {
@@ -13,10 +14,15 @@ export default function ProductosCriticos() {
   const avisar = useAvisos();
   const criticos = Productos.criticos().sort((a, b) => a.stock - b.stock);
 
-  const eliminar = codigo => {
+  const eliminar = async codigo => {
     if (window.confirm(`¿Eliminar el producto ${codigo}?`)) {
-      Productos.eliminar(codigo);
-      avisar("Producto eliminado.");
+      try {
+        await eliminarProducto(codigo);
+        avisar("Producto eliminado.");
+      } catch (error) {
+        avisar(error.message || "No se pudo eliminar el producto.", "error");
+        void sincronizarCatalogo().catch(() => {});
+      }
     }
   };
 

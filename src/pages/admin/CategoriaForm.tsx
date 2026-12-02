@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Categorias } from "../../lib/store.ts";
 import { Validar } from "../../lib/validaciones.ts";
@@ -6,6 +7,7 @@ import { useFormulario } from "../../hooks/useFormulario.ts";
 import { useAvisos } from "../../context/AvisosContext.tsx";
 import Campo from "../../components/Campo.tsx";
 import CabeceraAdmin from "../../components/admin/CabeceraAdmin.tsx";
+import { actualizarCategoria, crearCategoria } from "../../lib/api.ts";
 
 /* Nueva categoría / Editar categoría */
 export default function CategoriaForm() {
@@ -15,6 +17,7 @@ export default function CategoriaForm() {
   const avisar = useAvisos();
   const navigate = useNavigate();
 
+  const [guardando, setGuardando] = useState(false);
   const { valores: v, errores, campo, enviar, resumen } = useFormulario(
     { nombre: editando ? editando.nombre : "", descripcion: editando ? editando.descripcion || "" : "" },
     {
@@ -28,14 +31,17 @@ export default function CategoriaForm() {
     }
   );
 
-  const guardar = enviar(datos => {
+  const guardar = enviar(async datos => {
     try {
-      if (editando) Categorias.actualizar(editando.id, datos);
-      else Categorias.crear(datos);
+      setGuardando(true);
+      if (editando) await actualizarCategoria(editando.id, datos);
+      else await crearCategoria(datos);
     } catch (e) {
+      setGuardando(false);
       avisar(e.message, "error");
       return;
     }
+    setGuardando(false);
     avisar(editando ? "Categoría actualizada." : "Categoría creada.");
     navigate("/admin/categorias");
   });
@@ -56,7 +62,7 @@ export default function CategoriaForm() {
             <Campo id="descripcion" label="Descripción" opcional="(opcional)" error={errores.descripcion} max={200} largo={v.descripcion.length}>
               <textarea rows="3" {...campo("descripcion")} />
             </Campo>
-            <div className="col-12"><button type="submit" className="btn btn-primary w-100">Guardar categoría</button></div>
+            <div className="col-12"><button type="submit" className="btn btn-primary w-100" disabled={guardando}>{guardando ? "Guardando…" : "Guardar categoría"}</button></div>
           </form>
         </div></section>
       )}

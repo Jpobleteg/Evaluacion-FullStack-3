@@ -107,7 +107,8 @@ Las pruebas de integración de `server/` usan H2 en memoria y revisan conexión,
 
 ## Integración frontend/backend
 
-- Al iniciar, React solicita `GET /api/products` y adapta los campos de la respuesta al modelo de catálogo que ya usa la interfaz.
+- Al iniciar, React solicita `GET /api/products` y `GET /api/categories`, y adapta las respuestas al modelo de catálogo que ya usa la interfaz.
+- El panel de administración crea, edita y elimina productos y categorías mediante los endpoints protegidos de Spring Boot. Después de cada cambio, vuelve a cargar productos y categorías desde PostgreSQL para mantener la tienda sincronizada.
 - El frontend restaura la sesión al cargar mediante `POST /api/auth/refresh`. El access token se conserva solo en memoria; el refresh token permanece en una cookie `HttpOnly`, `SameSite=Strict`, limitada a `/api/auth`. Las solicitudes protegidas incluyen el access token Bearer y una respuesta 401 provoca como máximo una renovación y un reintento. El estado de autenticación y los tokens no se guardan en `localStorage`.
 - Iniciar sesión y registrarse usan el backend; el logout solicita la revocación de la sesión en el servidor.
 - Al pagar, el frontend envía `POST /api/orders` con líneas, entrega, datos del cliente y tarjeta de prueba. Spring Boot valida el pago y la fecha, calcula el total desde los precios del servidor, comprueba el stock y registra la orden y el descuento de inventario dentro de una transacción PostgreSQL.

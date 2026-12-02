@@ -3,6 +3,7 @@ import { Categorias } from "../../lib/store.ts";
 import { useStore, useTitulo } from "../../hooks/useStore.ts";
 import { useAvisos } from "../../context/AvisosContext.tsx";
 import CabeceraAdmin from "../../components/admin/CabeceraAdmin.tsx";
+import { eliminarCategoria, sincronizarCatalogo } from "../../lib/api.ts";
 
 /* Categorías: listado con acceso a Nueva / Editar / Eliminar */
 export default function AdminCategorias() {
@@ -10,10 +11,15 @@ export default function AdminCategorias() {
   useTitulo("Categorías | Administrador Mil Sabores");
   const avisar = useAvisos();
 
-  const eliminar = c => {
+  const eliminar = async c => {
     if (!window.confirm(`¿Eliminar la categoría "${c.nombre}"?`)) return;
-    const r = Categorias.eliminar(c.id);
-    avisar(r.msg, r.ok ? "ok" : "error");
+    try {
+      await eliminarCategoria(c.id);
+      avisar("Categoría eliminada.");
+    } catch (error) {
+      avisar(error.message || "No se pudo eliminar la categoría.", "error");
+      void sincronizarCatalogo().catch(() => {});
+    }
   };
 
   return (
